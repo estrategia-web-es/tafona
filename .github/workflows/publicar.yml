@@ -48,7 +48,9 @@ jobs:
           V=${BASH_REMATCH[1]}
           grep -q '^[[:space:]]*Version:' "$TEMA/style.css" || { echo "::error::$TEMA/style.css no tiene línea «Version:»"; exit 1; }
           sed -i -E "0,/^([[:space:]]*Version:).*/s//\1 $V/" "$TEMA/style.css"
-          grep -m1 '^[[:space:]]*Version:' "$TEMA/style.css"
+          # sed -i does not fail when nothing matches: check the result.
+          grep -m1 '^[[:space:]]*Version:' "$TEMA/style.css" | grep -qx "[[:space:]]*Version: $V" || { echo "::error::no se pudo escribir Version: $V en $TEMA/style.css"; exit 1; }
+          echo "Version: $V"
 
       - name: Desplegar (el guardián del servidor hace el resto)
         env:
