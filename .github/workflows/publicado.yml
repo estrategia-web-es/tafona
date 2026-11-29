@@ -1,7 +1,7 @@
 # TAFONA · publicado — when a release goes out, its issues move to «Publicado».
 #
 # Called as the LAST job of each project's publish flow, once the release is
-# live: plantilla/publicar.yml (a site: the child theme copied to the server)
+# live: .github/workflows/publicar.yml (a site: the child theme copied to the server)
 # and the plugin's publicar.yml (WordPress.org). It looks for the PRs merged
 # between the previous release tag and this one, takes their «Refs #n», and on
 # each OPEN issue: a comment with the release, the label «publicado» and the
@@ -91,7 +91,7 @@ jobs:
             F=$(jq -r '.fields[] | select(.name=="Status") | .id' <<< "$CAMPOS")
             OP=$(jq -r '.fields[] | select(.name=="Status") | .options[] | select(.name=="Publicado") | .id' <<< "$CAMPOS")
           else
-            echo "::warning::sin TAFONA_TOKEN: las issues llevarán la etiqueta, pero no se verificarán solas ni se moverá el tablero"
+            echo "::warning::sin TAFONA_APP_ID ni TAFONA_APP_KEY: las issues llevarán la etiqueta, pero no se verificarán solas ni se moverá el tablero"
           fi
 
           while read -r n; do
