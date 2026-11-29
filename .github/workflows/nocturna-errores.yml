@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ inputs.repo || github.repository }}
-          ref: main
+          # No «ref»: the repo's default branch («main» or «master»).
           fetch-depth: 0
           token: ${{ steps.app.outputs.token || secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
 
@@ -64,7 +64,7 @@ jobs:
         env:
           HORAS: ${{ inputs.horas }}
         run: |
-          n=$(git log origin/main --since="$HORAS hours ago" --no-merges --format=%H | wc -l)
+          n=$(git log HEAD --since="$HORAS hours ago" --no-merges --format=%H | wc -l)
           echo "commits=$n" >> "$GITHUB_OUTPUT"
           echo "Commits de main en las últimas $HORAS h: $n"
           [ "$n" -gt 0 ] || echo "Nada que mirar: no se gasta nada."
@@ -88,7 +88,7 @@ jobs:
             Eres la tarea nocturna de ERRORES de TAFONA (Estrategia Web), sobre el repo ${{ inputs.repo || github.repository }}. Solo DETECTAS y DESCRIBES: nunca abres PR, nunca editas ni arreglas nada.
 
             QUÉ HACER
-            1. Mira lo que entró en main en las últimas ${{ inputs.horas }} h: `git log origin/main --since="${{ inputs.horas }} hours ago" --no-merges -p`. Lee también el código de alrededor de cada cambio, no solo el diff.
+            1. Mira lo que entró en la rama principal en las últimas ${{ inputs.horas }} h: `git log HEAD --since="${{ inputs.horas }} hours ago" --no-merges -p`. Lee también el código de alrededor de cada cambio, no solo el diff.
             2. Busca FALLOS PROBABLES de verdad: lógica rota, casos que no se tratan (vacío, null, idioma, permisos), seguridad (escapado, nonces, capacidades, SQL), PHP que fallará en producción (versión, funciones que no existen, errores de sintaxis). NO busques estilo, nombres ni preferencias. Si dudas de que sea un fallo, no lo abras.
             3. Antes de abrir nada, mira lo abierto: `gh issue list -R ${{ inputs.repo || github.repository }} --label nocturna --state open`. No repitas una causa que ya está.
             4. Abre como MÁXIMO ${{ inputs.maximo }} issues, una por causa (no por síntoma), con `gh issue create -R ${{ inputs.repo || github.repository }} --label nocturna`. NUNCA con la etiqueta `claude`. Cada una lleva: qué falla y dónde (archivo:línea y commit), por qué es probable que falle, y una sección «Cómo se verifica» (qué mirar y dónde para darla por buena).

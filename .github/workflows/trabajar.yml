@@ -224,7 +224,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           N: ${{ github.event.issue.number }}
           ES_PR: ${{ github.event.issue.pull_request != null }}
+          # The repo's own main branch: not every project calls it «main»
+          # (lavanderia-mallorca is «master»; first test, 29-11-2026).
+          RAMA: ${{ github.event.repository.default_branch }}
         run: |
           if [ "$ES_PR" = true ]; then pr=$N
           else pr=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --search "#$N in:body" --json number -q '.[0].number'); fi
-          if [ -n "$pr" ]; then gh workflow run tafona.yml -R "$GITHUB_REPOSITORY" --ref main -f pr="$pr" && echo "revisora lanzada sobre #$pr"; else echo "sin PR que revisar"; fi
+          if [ -n "$pr" ]; then gh workflow run tafona.yml -R "$GITHUB_REPOSITORY" --ref "$RAMA" -f pr="$pr" && echo "revisora lanzada sobre #$pr"; else echo "sin PR que revisar"; fi
