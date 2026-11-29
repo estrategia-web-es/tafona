@@ -106,6 +106,7 @@ jobs:
             - lo que toca el plugin o el tema compartidos (más de una web);
             - tu comprobación ha fallado o te deja dudas.
             Una PR que mezcla las dos cosas es DECIDE entera.
+            Y en un repo PÚBLICO (plugin, tema padre, Tafona) comprueba que ni la PR ni su issue ni tu comentario lleven datos de un cliente o de su web (nombres de campos, cifras, usuarios, datos del servidor): si los llevan, dilo en «Comprobado» para que se muevan a la issue del repo de esa web. Tu propio comentario, igual: lo concreto de una web no se escribe en un repo público (David, 29-11-2026).
 
             3. QUIÉN DECIDE (solo si es DECIDE): David (dpereztomas) para datos de cliente, textos al público, lo legal y lo que cuesta; Juan (SoporteEstrategiaWeb) para lo técnico del plugin o del tema compartidos; si no está claro, a los dos.
 
