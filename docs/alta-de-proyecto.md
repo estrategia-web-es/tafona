@@ -45,6 +45,14 @@ no instala nada en el servidor. Una por web.
 2. En la cuenta de SiteGround: `servidor/aplicar.sh` de Tafona en
    `~/bin/` y una línea en `~/.ssh/authorized_keys2` (copia antes):
    `command="/home/<cuenta>/bin/aplicar.sh <dir-web> <dir-temas> <tema-hijo> <url-web>",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding <llave pública>`
+   `<url-web>` es la dirección **final**: la que responde 200 sin redirigir.
+   `aplicar.sh` exige un 2xx y no sigue redirecciones a propósito, así que
+   una URL que redirige (301/302) hace volver atrás el tema. Compruébala con
+   `curl -s -o /dev/null -w '%{http_code}' <url>`: tiene que dar `200`. En una
+   web con WPML suele ser la del idioma por defecto. Ejemplo: en
+   gastronomicament.cat, `https://gastronomicament.cat/` da 301 a `/ca`, y el
+   primer despliegue (v0.2.0, 29-11-2026) falló; la línea correcta lleva
+   `https://gastronomicament.cat/ca`.
 3. Probar el guardián con `servidor/probar-aplicar.sh` (en local, con wp y
    curl falsos) antes de instalarlo.
 4. La privada, como `PROD_APLICAR_KEY` del repo; borrarla de la máquina.
