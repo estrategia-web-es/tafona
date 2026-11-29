@@ -54,6 +54,25 @@ no instala nada en el servidor. Una por web.
    `<tema>.ant` y una línea en `~/registro-aplicar.log`.
 7. **Revocar:** borrar la línea de `authorized_keys2`.
 
+## 4 ter. Construir y probar: `npm run build` y `npm test`
+
+Tafona solo ejecuta órdenes de una lista fija (`--allowedTools` de
+`trabajar.yml`); de las del proyecto, **solo `npm run build` y `npm test`**.
+Así cada proyecto dice cómo se construye y se prueba sin que la lista crezca
+con las rutas de cada repo. Por eso el proyecto lleva un `package.json` con:
+
+- `build`: regenera lo generado (hojas de CSS juntadas, bundles). Nada que
+  baje de Internet.
+- `test`: las pruebas rápidas (nivel 1: sin navegador ni servidor).
+
+Sin dependencias no hace falta `npm install`. Si el proyecto no tiene algo que
+construir, `build` puede no existir; `test`, sí.
+
+**La trampa (estrategiaweb-es#13, 29-11-2026):** sin `package.json`, Tafona no
+pudo ejecutar `node tools/juntar-css.mjs`, editó a mano el CSS generado y la
+prueba falló. **Quién lo mantiene:** quien añada una prueba rápida o un paso
+generado al proyecto, lo añade al script en el mismo commit.
+
 ## 5. La prueba
 
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
