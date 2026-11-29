@@ -18,6 +18,22 @@ quitar esas tres líneas). Nada más del proceso vive en el proyecto.
 | `TAFONA_APP_ID` y `TAFONA_APP_KEY` | la GitHub App `tafona-estrategia-web`: en cada ejecución da un token de una hora que escribe en el tablero y pone etiquetas que sí arrancan flujos | 1Password, baúl Estrategia Web, «Tafona - GitHub App». Se copian con `bash herramientas/secretos-app.sh <repo>`. Repo a repo porque en el plan gratuito de GitHub los secretos de organización solo llegan a repos públicos. La App ya está instalada en todos los repos de la organización |
 | `PROD_LECTURA_KEY` | la llave de solo lectura del servidor (si tiene web) | ver el punto 4 |
 
+Antes de lanzar `secretos-app.sh` hace falta `OP_SERVICE_ACCOUNT_TOKEN`: el token
+de la cuenta de servicio de 1Password (`claude-ew`), que ve el baúl Estrategia
+Web. En el PC de David está cifrado con DPAPI y se carga sin mostrarlo:
+
+```
+export OP_SERVICE_ACCOUNT_TOKEN="$(powershell -NoProfile -File C:/Users/David/secretos/op-token.ps1 | tr -d '\r')"
+```
+
+Solo funciona con su usuario de Windows. La trampa: sin la variable, `op whoami`
+contesta «account is not signed in» y `op vault list --account …` se queda
+esperando a que se desbloquee la app de escritorio. Parece que 1Password no
+está, cuando lo que falta es la variable.
+
+Un repo nuevo: añadirlo a `TODOS` en `herramientas/secretos-app.sh` y lanzar el
+script con su nombre. Comprobar después con `gh secret list -R <org>/<repo>`.
+
 ## 3. Ajustes del repo
 
 - Settings → Actions → General → **«Allow GitHub Actions to create and
@@ -78,3 +94,6 @@ veredicto de la revisora y la tarjeta en el tablero.
   «Refs #n».
 - `claude-code-action` no acepta eventos `push` ni actores bot sin
   `allowed_bots`, y deja las credenciales de git inservibles al terminar.
+- PowerShell 5.1 añade CRLF al pasar un texto a un programa por tubería:
+  `$t | gh secret set …` guarda el secreto con un `\r` al final. Copiar los
+  secretos desde Bash, como hace `secretos-app.sh`, o pasar por `tr -d '\r'`.

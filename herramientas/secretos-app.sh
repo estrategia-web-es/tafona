@@ -25,7 +25,7 @@ set -euo pipefail
 ORG=estrategia-web-es
 REF="op://Estrategia Web/Tafona - GitHub App"
 ADJUNTO="tafona-estrategia-web.2026-11-29.private-key.pem"
-TODOS="tafona estrategia-web-wp-plugin gastronomicament-cat estrategiaweb-es auditoria-tool"
+TODOS="tafona estrategia-web-wp-plugin gastronomicament-cat estrategiaweb-es auditoria-tool llardestels-com"
 
 [ $# -gt 0 ] || { sed -n '2,10p' "$0"; exit 1; }
 [ "$1" = --todos ] && set -- $TODOS
