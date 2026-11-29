@@ -10,7 +10,11 @@ de GitHub, y crearla es el OK de Juan o de David (solo ellos pueden).
 2. **Preparar la versión:** una issue «Publicar vX.Y.Z» con la etiqueta
    `claude`. Tafona abre la **PR de versión**:
    - sube el número donde lo lleve el proyecto (cabecera del plugin y
-     `readme.txt` → *Stable tag*; `style.css` → *Version* de un tema);
+     `readme.txt` → *Stable tag*). **Un tema hijo no**: su `style.css` lleva
+     en el repo un marcador, y `publicar.yml` escribe la versión de la
+     etiqueta en el paquete que sube al servidor (David, 29-11-2026: dos PR
+     que suben la versión a la vez chocan siempre, y el número lo decide
+     quien publica). Para un tema hijo basta con crear la release;
    - escribe el changelog con las PR fusionadas desde la release anterior;
    - pasa las comprobaciones del proyecto (pruebas, Plugin Check, `php -l`).
    La revisora la marca DECIDE: publicar no se deshace.

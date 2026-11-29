@@ -35,12 +35,22 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: "${{ github.event.release.tag_name }}", fetch-depth: 0 }
 
-      - name: La versión del tema es la de la etiqueta
+      # The version is the TAG's, written here into the package only (David,
+      # 29-11-2026): PRs never touch «Version:», because two PRs in parallel
+      # always collided on it (estrategiaweb-es#17/#19, gastronomicament-cat
+      # #46/#47) and the one who publishes, not the one who changes, decides
+      # the number. In the repo, style.css carries a placeholder.
+      - name: La versión del tema la pone la etiqueta
         env: { ETIQUETA: "${{ github.event.release.tag_name }}", TEMA: "${{ inputs.tema_repo }}" }
         run: |
           set -euo pipefail
-          V=$(sed -n 's/^[[:space:]]*Version:[[:space:]]*//p' "$TEMA/style.css" | head -1 | tr -d '[:space:]')
-          [ "v$V" = "$ETIQUETA" ] || { echo "::error::style.css dice $V y la release es $ETIQUETA"; exit 1; }
+          [[ "$ETIQUETA" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::La etiqueta «$ETIQUETA» no es vX.Y.Z"; exit 1; }
+          V=${BASH_REMATCH[1]}
+          grep -q '^[[:space:]]*Version:' "$TEMA/style.css" || { echo "::error::$TEMA/style.css no tiene línea «Version:»"; exit 1; }
+          sed -i -E "0,/^([[:space:]]*Version:).*/s//\1 $V/" "$TEMA/style.css"
+          # sed -i does not fail when nothing matches: check the result.
+          grep -m1 '^[[:space:]]*Version:' "$TEMA/style.css" | grep -qx "[[:space:]]*Version: $V" || { echo "::error::no se pudo escribir Version: $V en $TEMA/style.css"; exit 1; }
+          echo "Version: $V"
 
       - name: Desplegar (el guardián del servidor hace el resto)
         env:
