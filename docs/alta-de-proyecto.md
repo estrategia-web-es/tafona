@@ -14,7 +14,7 @@ quitar esas tres líneas). Nada más del proceso vive en el proyecto.
 
 | Secreto | Qué es | De dónde |
 |---|---|---|
-| `CLAUDE_CODE_OAUTH_TOKEN` | la suscripción de Claude de David | `claude setup-token`; caduca el 26-11-2027 |
+| `CLAUDE_CODE_OAUTH_TOKEN` | la suscripción de Claude de **proyectos@estrategiaweb.es** (no la personal de David) | 1Password, baúl Estrategia Web, «Claude - token de GitHub Actions» (su nota explica cómo se genera, la trampa de la ruta del CLI en Windows y cómo se renueva). Se copia con `op read "op://Estrategia Web/Claude - token de GitHub Actions/credential" \| gh secret set CLAUDE_CODE_OAUTH_TOKEN -R estrategia-web-es/<repo>` o con `bash herramientas/secretos-app.sh <repo>`. Caduca hacia el 29-11-2027 |
 | `TAFONA_APP_ID` y `TAFONA_APP_KEY` | la GitHub App `tafona-estrategia-web`: en cada ejecución da un token de una hora que escribe en el tablero y pone etiquetas que sí arrancan flujos | 1Password, baúl Estrategia Web, «Tafona - GitHub App». Se copian con `bash herramientas/secretos-app.sh <repo>`. Repo a repo porque en el plan gratuito de GitHub los secretos de organización solo llegan a repos públicos. La App ya está instalada en todos los repos de la organización |
 | `PROD_LECTURA_KEY` | la llave de solo lectura del servidor (si tiene web) | ver el punto 4 |
 
