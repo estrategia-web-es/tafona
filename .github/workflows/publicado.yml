@@ -13,9 +13,11 @@
 # «Publicado» (this), verified → issue closed → «Verificado» (built-in rule).
 #
 # How to maintain:
-#   - It needs TAFONA_TOKEN. A label put with GITHUB_TOKEN starts no workflow,
-#     so without it the issues get the label but nobody verifies them: the run
-#     says so with a warning, it does not fail.
+#   - It needs Tafona's token, from the GitHub App (TAFONA_APP_ID and
+#     TAFONA_APP_KEY; the old TAFONA_TOKEN is only a fallback). A label put
+#     with GITHUB_TOKEN starts no workflow, so without it the issues get the
+#     label but nobody verifies them: the run says so with a warning, it does
+#     not fail. The App's key lives in 1Password; see trabajar.yml.
 #   - The range is «previous tag..this tag». The FIRST release of a repo has
 #     no previous tag and takes the whole history: only OPEN issues are
 #     touched, so the closed ones of the past are left alone.
@@ -32,6 +34,8 @@ on:
     inputs:
       version: { type: string, required: true }   # the release tag, e.g. v2.17.0
     secrets:
+      TAFONA_APP_ID: { required: false }
+      TAFONA_APP_KEY: { required: false }
       TAFONA_TOKEN: { required: false }
 
 permissions:
@@ -43,15 +47,26 @@ jobs:
   publicado:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      HAY_APP: ${{ secrets.TAFONA_APP_ID != '' }}
     steps:
+      - name: Token de Tafona (la App)
+        id: app
+        if: env.HAY_APP == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
 
       - name: Las issues de esta release, a Publicado
         env:
           ETIQUETA: ${{ inputs.version }}
-          GH_TOKEN: ${{ secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
-          HAY_TABLERO: ${{ secrets.TAFONA_TOKEN != '' }}
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
+          HAY_TABLERO: ${{ steps.app.outputs.token != '' || secrets.TAFONA_TOKEN != '' }}
         run: |
           set -euo pipefail
           R=$GITHUB_REPOSITORY

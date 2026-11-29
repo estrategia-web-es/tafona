@@ -35,7 +35,9 @@ on:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: { required: true }
       PROD_LECTURA_KEY: { required: false }
-      TAFONA_TOKEN: { required: false }   # org secret: write to the board
+      TAFONA_APP_ID: { required: false }   # the GitHub App: writes to the board
+      TAFONA_APP_KEY: { required: false }
+      TAFONA_TOKEN: { required: false }    # old personal token, fallback only
 
 permissions:
   contents: write
@@ -49,7 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      HAY_TABLERO: ${{ secrets.TAFONA_TOKEN != '' }}
+      HAY_APP: ${{ secrets.TAFONA_APP_ID != '' }}
+      HAY_TABLERO: ${{ secrets.TAFONA_APP_ID != '' || secrets.TAFONA_TOKEN != '' }}
     steps:
       - name: Qué toca
         id: toca
@@ -78,6 +81,20 @@ jobs:
           echo "tarea=$t" >> "$GITHUB_OUTPUT"
           echo "Qué toca en #$N: ${t:-nada}"
 
+      # Tafona's token (29-11-2026): the GitHub App «tafona-estrategia-web»
+      # makes one that lasts an hour, on every run; nothing to rotate. Its key
+      # lives in 1Password («Estrategia Web / Tafona - GitHub App») and reaches
+      # each repo's secrets with herramientas/secretos-app.sh. TAFONA_TOKEN (a
+      # personal token) is only the fallback while a repo still has it.
+      - name: Token de Tafona (la App)
+        id: app
+        if: steps.toca.outputs.tarea == 'arreglar' && env.HAY_APP == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+
       # The issue goes on the board with GitHub's own action; from there the
       # board's built-in workflows move it (added → Triaje, closed → Verificado).
       - name: Al tablero (la issue)
@@ -85,7 +102,7 @@ jobs:
         uses: actions/add-to-project@v2.0.0
         with:
           project-url: https://github.com/orgs/estrategia-web-es/projects/1
-          github-token: ${{ secrets.TAFONA_TOKEN }}
+          github-token: ${{ steps.app.outputs.token || secrets.TAFONA_TOKEN }}
 
       - uses: actions/checkout@v4
         if: steps.toca.outputs.tarea != ''

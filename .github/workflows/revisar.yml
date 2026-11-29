@@ -26,7 +26,9 @@ on:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: { required: true }
       PROD_LECTURA_KEY: { required: false }
-      TAFONA_TOKEN: { required: false }   # org secret: write to the board
+      TAFONA_APP_ID: { required: false }   # the GitHub App: writes to the board
+      TAFONA_APP_KEY: { required: false }
+      TAFONA_TOKEN: { required: false }    # old personal token, fallback only
 
 permissions:
   contents: read
@@ -39,8 +41,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      HAY_TABLERO: ${{ secrets.TAFONA_TOKEN != '' }}
+      HAY_APP: ${{ secrets.TAFONA_APP_ID != '' }}
+      HAY_TABLERO: ${{ secrets.TAFONA_APP_ID != '' || secrets.TAFONA_TOKEN != '' }}
     steps:
+      # Tafona's token: see the same step in trabajar.yml.
+      - name: Token de Tafona (la App)
+        id: app
+        if: env.HAY_APP == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
 
@@ -112,7 +125,7 @@ jobs:
       - name: Al tablero (la PR)
         if: ${{ always() && env.HAY_TABLERO == 'true' }}
         env:
-          GH_TOKEN: ${{ secrets.TAFONA_TOKEN }}
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.TAFONA_TOKEN }}
         # And straight to «Espera tu OK»: the board's built-in «Item added»
         # holds ONE status and cannot be duplicated per type, so it is set for
         # issues (→ Triaje) and the PR's status is set here (26-11-2026).
