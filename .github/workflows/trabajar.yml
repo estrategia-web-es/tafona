@@ -211,6 +211,13 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           track_progress: true
+          # On an issue event the action runs in «tag» mode and only starts
+          # when the label is its trigger label: with the default «claude»,
+          # the «publicado» label never started verification («Issue label is
+          # not the trigger label», lavanderia-mallorca#2, 29-11-2026).
+          label_trigger: ${{ steps.toca.outputs.tarea == 'verificar' && 'publicado' || 'claude' }}
+          # The «publicado» label is put by the GitHub App (publicado.yml).
+          allowed_bots: tafona-estrategia-web
           prompt: ${{ steps.prompt.outputs.texto }}
           claude_args: |
             --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(npm ci:*),Bash(npm test:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
