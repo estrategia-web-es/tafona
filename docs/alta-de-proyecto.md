@@ -54,6 +54,73 @@ no instala nada en el servidor. Una por web.
    `<tema>.ant` y una línea en `~/registro-aplicar.log`.
 7. **Revocar:** borrar la línea de `authorized_keys2`.
 
+## Hosting que no es SiteGround
+
+Los puntos 4 y 4 bis dan por hecho SiteGround: shell por SSH, `authorized_keys2`
+con `command=` y WP-CLI. Primera web fuera: `llardestels-com` (OVH, dominio
+llardestels.com, lanzamiento hacia el 4-12-2026). Hasta entonces su `tafona.yml`
+apunta al staging (en nuestra SiteGround) y no tiene job `publicar`.
+
+### Qué se mira antes
+
+Antes de dar de alta nada, con las credenciales del cliente (en la máquina de
+David, nunca en GitHub):
+
+1. **¿Hay shell?** `timeout 20 ssh <usuario>@<host> 'echo ok'`. Un SFTP que
+   entra no prueba nada: el de OVH de Llar d'Estels entra y cualquier orden por
+   SSH se queda sin respuesta (29-11-2026).
+2. **¿Hay `wp`?** `ssh … 'wp --info'`. Sin shell no se puede saber; se mira en
+   el panel o se pregunta al soporte del hosting.
+3. **¿Qué plan es?** En OVH, el plan de alojamiento (si incluye SSH y si se
+   activa por usuario en el panel). Un usuario distinto del SFTP, o un plan
+   superior, podría dar SSH: sin comprobar.
+4. **¿Se puede restringir la llave?** Sin `authorized_keys` con `command=` no
+   hay guardián: una llave con shell completa no es «solo lectura».
+
+**Con shell y `wp`** se sigue el alta normal (puntos 4 y 4 bis, adaptando
+rutas). **Sin ellos**, lo de abajo.
+
+### Qué hace Tafona cuando no hay shell ni WP-CLI
+
+**Lectura (la revisora).** No hay `ssh prod wp …` ni `ssh prod pagina`. Queda
+`.tafona/ver.sh https://…` (la página real en navegador). En el alta: no hay
+`PROD_LECTURA_KEY` y `tafona.yml` no declara `prod_host`/`prod_user`. La
+revisora debe decir en su veredicto que no pudo comprobar el estado de la base
+de datos (opciones, entradas, plugins). Una lectura por ruta REST de solo
+lectura del plugin sería posible, pero no existe hoy.
+
+**Aplicar una release.** Opciones:
+
+| | Qué | Pros | Contras |
+|---|---|---|---|
+| (a) | Subir el tema hijo por SFTP desde el flujo y lanzar las migraciones por una ruta REST del plugin, autenticada | Automático | Hay que escribir en el plugin (ruta, autenticación con secreto propio, límite de uso); sin copia de BD ni deshacer automáticos; las credenciales SFTP del cliente tendrían que estar en GitHub (hoy solo en la máquina de David); una ruta que ejecuta código en producción es superficie de ataque |
+| (b) | Pedir al cliente un plan con SSH | Reutiliza `aplicar.sh` tal cual, con copia de BD, `.ant` y deshacer | Cuesta dinero al cliente y depende de él |
+| (c) | Despliegue a mano, paso a paso | Sirve ya; no toca el plugin ni pone secretos en GitHub | Lo hace una persona; sin guardián |
+
+**Propuesta (decide David):** (c) para el lanzamiento del 4-12-2026 y, en
+paralelo, preguntar al cliente por (b). Solo si (b) no es posible y habrá más
+webs fuera de SiteGround, hacer (a) como proyecto aparte (plugin y seguridad),
+no con prisas.
+
+**Despliegue a mano (c).** Lo hace una persona con el OK de David:
+
+1. La release de GitHub da el tema hijo (la etiqueta pone la `Version:`).
+2. Copia previa: bajar por SFTP el tema actual a `~/copias/<fecha>/` y exportar
+   la base de datos desde el panel de OVH. Si algo falla, parar.
+3. Renombrar por SFTP el tema actual a `<tema>.ant`.
+4. Subir el tema nuevo (con sus migraciones).
+5. Migraciones: sin WP-CLI no se ejecutan solas. Si hay pendientes, **no se dan
+   por aplicadas**: o se ejecutan desde otra máquina con acceso a la base de
+   datos, o se dejan anotadas como pendientes en la issue. No improvisar SQL.
+6. Mirar la página con `.tafona/ver.sh`, purgar la caché desde el panel del
+   plugin de caché y anotar en la issue fecha, versión y dónde queda la copia.
+7. **Deshacer:** renombrar `<tema>` a `<tema>.fallido` y `<tema>.ant` a `<tema>`;
+   restaurar la base de datos solo si lo decide una persona.
+
+El contrato de [migraciones](migraciones.md) (`wp estrategia migrar`) **no se
+cumple** en este modo: un cambio de contenido sigue siendo una migración en el
+tema hijo, pero hasta que haya (a) o (b) la aplica una persona (punto 5).
+
 ## 5. La prueba
 
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
