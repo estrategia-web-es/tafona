@@ -108,6 +108,21 @@ jobs:
         if: steps.toca.outputs.tarea != ''
         with: { fetch-depth: 1 }
 
+      # A second App token, READ-ONLY on issues of every repo of the org, for
+      # .tafona/depende.sh to find a blocker in another PRIVATE repo (the
+      # session's own token only sees this repo and the public ones). Read-only
+      # on purpose: it is in a file Claude could read, so it must not be able
+      # to write anything (David, 29-11-2026). Revoked when the job ends.
+      - name: Token de lectura de issues (la App)
+        id: lectura
+        if: steps.toca.outputs.tarea != '' && env.HAY_APP == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+          permission-issues: read
+
       - name: Herramientas (ssh prod y el visor)
         if: steps.toca.outputs.tarea != ''
         env:
@@ -115,6 +130,7 @@ jobs:
           PROD_HOST: ${{ inputs.prod_host }}
           PROD_USER: ${{ inputs.prod_user }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LECTURA: ${{ steps.lectura.outputs.token }}
         run: |
           for e in "claude|d97757|Tafona: hazlo" "decide|d93f0b|Tafona: decide una persona (la asignada)" "publicado|1d76db|Tafona: salió con una release, verifícalo" "tafona|5319e7|Tafona: un fallo del proceso, no del proyecto" "codigo|c5def5|Tafona: se arregla en el código" "contenido|c5def5|Tafona: se arregla en el contenido" "configuracion|c5def5|Tafona: se arregla en la configuración"; do
             IFS='|' read -r n c d <<< "$e"; gh label create "$n" -R "$GITHUB_REPOSITORY" --color "$c" --description "$d" --force >/dev/null
@@ -161,10 +177,13 @@ jobs:
           FIN
           chmod +x .tafona/ver.sh
           # Issue dependencies («blocked by»), the ONLY gh api Claude gets
-          # (David, 29-11-2026): add, remove or list, nothing else. It uses the
-          # session's own token, so it sees this repo and the public ones (the
-          # plugin, Tafona); a blocker in ANOTHER private repo fails: say it in
-          # a comment and a person marks it (Relationships → Mark as blocked by).
+          # (David, 29-11-2026): add, remove or list, nothing else. It WRITES
+          # with the session's own token (this repo only) and FINDS the blocker
+          # with the read-only App token of the step «Token de lectura», so a
+          # blocker in another private repo of the org works too. Without the
+          # App (a repo with no TAFONA_APP_ID) it falls back to the session's
+          # token: this repo and the public ones.
+          printf '%s' "${LECTURA:-}" > ~/.tafona-lectura && chmod 600 ~/.tafona-lectura
           cat > .tafona/depende.sh <<'FIN'
           #!/bin/bash
           # .tafona/depende.sh <n> bloqueada-por <dueño/repo#m>   marca que la issue n espera a m
@@ -178,7 +197,8 @@ jobs:
             lista) gh api "repos/$R/issues/$N/dependencies/blocked_by" --jq '.[] | "\(.repository_url | split("/") | .[-2:] | join("/"))#\(.number) \(.state) · \(.title)"' ;;
             bloqueada-por|quita)
               [[ "$O" =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([0-9]+)$ ]] || uso
-              ID=$(gh api "repos/${BASH_REMATCH[1]}/issues/${BASH_REMATCH[2]}" --jq .id)
+              L=$(cat ~/.tafona-lectura 2>/dev/null || true)
+              ID=$(GH_TOKEN="${L:-${GH_TOKEN:-}}" gh api "repos/${BASH_REMATCH[1]}/issues/${BASH_REMATCH[2]}" --jq .id)
               if [ "$A" = bloqueada-por ]; then gh api -X POST "repos/$R/issues/$N/dependencies/blocked_by" -F issue_id="$ID" >/dev/null && echo "#$N bloqueada por $O"
               else gh api -X DELETE "repos/$R/issues/$N/dependencies/blocked_by/$ID" >/dev/null && echo "#$N ya no espera a $O"; fi ;;
             *) uso ;;
@@ -205,7 +225,7 @@ jobs:
           - Herramientas contra la web real (curl y WebFetch contra nuestras webs reciben el desafío del antibots, no las uses para eso):
             · `ssh prod wp <orden de lectura>` y `ssh prod pagina /ruta`: producción, SOLO LECTURA (opciones, entradas, términos, plugins; la página como la sirve el servidor). Lo que escribe está bloqueado.
             · `.tafona/ver.sh https://…`: la página en un navegador de verdad, con accesibilidad (axe) y captura en /tmp/captura.png (ábrela con Read).
-          - Si una issue ESPERA a otra (otra issue, del mismo repo o del plugin, tiene que hacerse antes), márcalo con `.tafona/depende.sh <n> bloqueada-por <dueño/repo#m>` (y `quita` / `lista`): así se ve en la issue y en el tablero, no solo en un comentario. Ejemplo real: gastronomicament-cat#18 espera a estrategia-web-wp-plugin#35 y #36. Si falla porque el otro repo es privado y no lo ves, dilo en el comentario para que lo marque una persona.
+          - Si una issue ESPERA a otra (otra issue, del mismo repo o del plugin, tiene que hacerse antes), márcalo con `.tafona/depende.sh <n> bloqueada-por <dueño/repo#m>` (y `quita` / `lista`): así se ve en la issue y en el tablero, no solo en un comentario. Ejemplo real: gastronomicament-cat#18 espera a estrategia-web-wp-plugin#35 y #36. Ve también los repos privados de la organización; si aun así falla, dilo en el comentario para que lo marque una persona.
           - Un dato que falta: búscalo antes de darlo por desconocido (repo, web real, internet con WebSearch). Si no aparece, no pares: PR con el hueco marcado `PENDIENTE: <qué>`.
           - La PR: rama, `gh pr create` hacia main, completa (textos en TODOS los idiomas de la web, valores, traducciones). En la descripción:
             · SIEMPRE «Refs #n», NUNCA «Closes», «Fixes» ni «Resolves»: esas palabras cierran la issue al fusionar, y la issue solo la cierra quien la VERIFICA en la web real (estrategiaweb-es#5 se cerró sola al fusionar y pasó a Verificado sin que nadie lo comprobara, 26-11-2026).
@@ -219,6 +239,7 @@ jobs:
             Un script en tools/ ya NO aplica nada solo: hasta el 29-11-2026 se fusionaron cambios así que nunca llegaron a la web (estrategiaweb-es#1, gastronomicament-cat#10 y #18).
           - Si el cambio NO cabe en una migración (sin tema hijo, o algo que no es contenido de WordPress), la PR lleva un script WP-CLI en tools/: copia previa en ~/copias (y para si falla), `--seco`, cómo se deshace, el valor por la entrada estándar (`printf '%s' "$v" | wp option patch update …`), la constante de WPML ICL_STRING_TRANSLATION_COMPLETE (no ICL_TL_COMPLETE) y `wp sg purge` al final.
           - La `Version:` del `style.css` de un TEMA HIJO no se toca en una PR: la pone la release al publicar (la etiqueta manda). La del plugin sí va en el repo, pero solo en la PR de versión («Publicar vX.Y.Z»), nunca en una PR de cambio.
+          - REPOS PÚBLICOS (el plugin, el tema padre, Tafona): sus issues, PR y comentarios los lee cualquiera. Ahí NO van datos de un cliente ni de su web (nombres de campos y tipos, cifras, usuarios, rutas o datos del servidor, textos sin publicar): van en la issue del repo de ESA web, y la del repo público dice solo lo general y enlaza a ella. Tampoco los copies de una issue privada a una pública. Regla de David, 29-11-2026.
           - Sigue el CLAUDE.md del repo. NUNCA fusiones, despliegues ni ejecutes nada que escriba en producción.
           - UN FALLO SE CONVIERTE EN ISSUE, no se queda en tu comentario. Si algo te impide hacer bien el trabajo, abre una issue (gh issue create) SIN la etiqueta claude, para que una persona decida si se hace, y di su número en tu comentario. Antes, mira con `gh issue list --label tafona --state open` que no exista ya:
             · si falla el PROCESO (un permiso denegado, una herramienta que no funciona, un dato que no puedes leer, como una imagen adjunta): etiqueta `tafona`, título «Tafona: …», con la orden exacta y el error;
