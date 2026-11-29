@@ -14,12 +14,15 @@ name: Tafona · nocturna de errores
 on:
   workflow_call:
     inputs:
-      # Vacío = el repo que la llama. Otro repo necesita el secreto TAFONA_TOKEN.
+      # Vacío = el repo que la llama. Otro repo necesita el token de Tafona
+      # (la App: TAFONA_APP_ID y TAFONA_APP_KEY; ver trabajar.yml).
       repo: { type: string, default: "" }
       horas: { type: number, default: 24 }
       maximo: { type: number, default: 3, description: "issues por noche, como mucho" }
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: { required: true }
+      TAFONA_APP_ID: { required: false }
+      TAFONA_APP_KEY: { required: false }
       TAFONA_TOKEN: { required: false }
 
 permissions:
@@ -33,14 +36,28 @@ jobs:
     timeout-minutes: 30
     env:
       REPO: ${{ inputs.repo || github.repository }}
-      GH_TOKEN: ${{ secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
+      HAY_APP: ${{ secrets.TAFONA_APP_ID != '' }}
     steps:
+      - name: Token de Tafona (la App)
+        id: app
+        if: env.HAY_APP == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+
+      - name: El token de los pasos siguientes
+        env:
+          T: ${{ steps.app.outputs.token || secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
+        run: echo "GH_TOKEN=$T" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
         with:
           repository: ${{ inputs.repo || github.repository }}
           ref: main
           fetch-depth: 0
-          token: ${{ secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app.outputs.token || secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: ¿Qué cambió?
         id: cambios
@@ -66,7 +83,7 @@ jobs:
           MAXIMO: ${{ inputs.maximo }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
+          github_token: ${{ steps.app.outputs.token || secrets.TAFONA_TOKEN || secrets.GITHUB_TOKEN }}
           prompt: |
             Eres la tarea nocturna de ERRORES de TAFONA (Estrategia Web), sobre el repo ${{ inputs.repo || github.repository }}. Solo DETECTAS y DESCRIBES: nunca abres PR, nunca editas ni arreglas nada.
 
