@@ -2,12 +2,13 @@
 # the child theme to its server, and then publicado.yml moves the issues of
 # that release to «Publicado» (label «publicado», which starts verification).
 #
-# MUST LIVE AT .github/workflows/publicar.yml in Tafona to be callable (it is
-# here in plantilla/ only because the bot that wrote it cannot push to
-# .github/workflows: a person moves it, see the PR).
+# Moved here from plantilla/ by hand on 29-11-2026 (the bot cannot push to
+# .github/workflows): changes to this file go up from a PC (tafona#4).
 #
 # Needs the secret PROD_APLICAR_KEY (private half of the apply key, bound on
-# the server to servidor/aplicar.sh). Nothing is installed by this file.
+# the server to servidor/aplicar.sh; see docs/alta-de-proyecto.md, 4 bis) and,
+# for publicado, TAFONA_APP_ID and TAFONA_APP_KEY. Nothing is installed by this
+# file. The trap: SiteGround's SSH is on port 18765, not 22.
 name: Tafona · publicar
 
 on:
@@ -18,7 +19,8 @@ on:
       tema_repo: { type: string, required: true, description: "dir of the child theme in the repo, e.g. wp-content/themes/mi-hijo" }
     secrets:
       PROD_APLICAR_KEY: { required: true }
-      TAFONA_TOKEN: { required: false }   # for publicado.yml: board and verification
+      TAFONA_APP_ID: { required: false }   # for publicado.yml: board and verification
+      TAFONA_APP_KEY: { required: false }
 
 permissions:
   contents: read
@@ -51,8 +53,8 @@ jobs:
           set -euo pipefail
           install -m 700 -d ~/.ssh
           printf '%s\n' "$LLAVE" > ~/.ssh/aplicar && chmod 600 ~/.ssh/aplicar
-          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          tar -czf - -C "$TEMA" . | ssh -i ~/.ssh/aplicar -o IdentitiesOnly=yes "$USUARIO@$HOST" "aplicar $ETIQUETA"
+          ssh-keyscan -p 18765 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          tar -czf - -C "$TEMA" . | ssh -p 18765 -i ~/.ssh/aplicar -o IdentitiesOnly=yes -o BatchMode=yes "$USUARIO@$HOST" "aplicar $ETIQUETA"
 
   # Only once the deploy went well (needs): the issues of the release go to
   # «Publicado» and get verified. Shared with the plugin's publish flow.
@@ -62,4 +64,5 @@ jobs:
     with:
       version: ${{ github.event.release.tag_name }}
     secrets:
-      TAFONA_TOKEN: ${{ secrets.TAFONA_TOKEN }}
+      TAFONA_APP_ID: ${{ secrets.TAFONA_APP_ID }}
+      TAFONA_APP_KEY: ${{ secrets.TAFONA_APP_KEY }}
