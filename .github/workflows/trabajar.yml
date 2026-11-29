@@ -160,6 +160,31 @@ jobs:
             'npm i --silent --no-audit --no-fund --prefix /tmp/pw playwright@1.59.1 @axe-core/playwright@4.10.2 >/dev/null 2>&1 && cp /w/ver.mjs /tmp/pw/ver.mjs && node /tmp/pw/ver.mjs "$1"' _ "$1"
           FIN
           chmod +x .tafona/ver.sh
+          # Issue dependencies («blocked by»), the ONLY gh api Claude gets
+          # (David, 29-11-2026): add, remove or list, nothing else. It uses the
+          # session's own token, so it sees this repo and the public ones (the
+          # plugin, Tafona); a blocker in ANOTHER private repo fails: say it in
+          # a comment and a person marks it (Relationships → Mark as blocked by).
+          cat > .tafona/depende.sh <<'FIN'
+          #!/bin/bash
+          # .tafona/depende.sh <n> bloqueada-por <dueño/repo#m>   marca que la issue n espera a m
+          # .tafona/depende.sh <n> quita <dueño/repo#m>           quita esa dependencia
+          # .tafona/depende.sh <n> lista                          lo que bloquea a n
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"; N="${1:-}"; A="${2:-}"; O="${3:-}"
+          uso() { sed -n '2,4p' "$0" | sed 's/^# //' >&2; exit 1; }
+          [[ "$N" =~ ^[0-9]+$ ]] || uso
+          case "$A" in
+            lista) gh api "repos/$R/issues/$N/dependencies/blocked_by" --jq '.[] | "\(.repository_url | split("/") | .[-2:] | join("/"))#\(.number) \(.state) · \(.title)"' ;;
+            bloqueada-por|quita)
+              [[ "$O" =~ ^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([0-9]+)$ ]] || uso
+              ID=$(gh api "repos/${BASH_REMATCH[1]}/issues/${BASH_REMATCH[2]}" --jq .id)
+              if [ "$A" = bloqueada-por ]; then gh api -X POST "repos/$R/issues/$N/dependencies/blocked_by" -F issue_id="$ID" >/dev/null && echo "#$N bloqueada por $O"
+              else gh api -X DELETE "repos/$R/issues/$N/dependencies/blocked_by/$ID" >/dev/null && echo "#$N ya no espera a $O"; fi ;;
+            *) uso ;;
+          esac
+          FIN
+          chmod +x .tafona/depende.sh
           printf '.tafona/\n' >> .git/info/exclude   # the tools never end up in a PR
 
       - name: Las instrucciones y la tarea
@@ -180,6 +205,7 @@ jobs:
           - Herramientas contra la web real (curl y WebFetch contra nuestras webs reciben el desafío del antibots, no las uses para eso):
             · `ssh prod wp <orden de lectura>` y `ssh prod pagina /ruta`: producción, SOLO LECTURA (opciones, entradas, términos, plugins; la página como la sirve el servidor). Lo que escribe está bloqueado.
             · `.tafona/ver.sh https://…`: la página en un navegador de verdad, con accesibilidad (axe) y captura en /tmp/captura.png (ábrela con Read).
+          - Si una issue ESPERA a otra (otra issue, del mismo repo o del plugin, tiene que hacerse antes), márcalo con `.tafona/depende.sh <n> bloqueada-por <dueño/repo#m>` (y `quita` / `lista`): así se ve en la issue y en el tablero, no solo en un comentario. Ejemplo real: gastronomicament-cat#18 espera a estrategia-web-wp-plugin#35 y #36. Si falla porque el otro repo es privado y no lo ves, dilo en el comentario para que lo marque una persona.
           - Un dato que falta: búscalo antes de darlo por desconocido (repo, web real, internet con WebSearch). Si no aparece, no pares: PR con el hueco marcado `PENDIENTE: <qué>`.
           - La PR: rama, `gh pr create` hacia main, completa (textos en TODOS los idiomas de la web, valores, traducciones). En la descripción:
             · SIEMPRE «Refs #n», NUNCA «Closes», «Fixes» ni «Resolves»: esas palabras cierran la issue al fusionar, y la issue solo la cierra quien la VERIFICA en la web real (estrategiaweb-es#5 se cerró sola al fusionar y pasó a Verificado sin que nadie lo comprobara, 26-11-2026).
@@ -226,7 +252,7 @@ jobs:
           allowed_bots: tafona-estrategia-web
           prompt: ${{ steps.prompt.outputs.texto }}
           claude_args: |
-            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(npm ci:*),Bash(npm test:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
+            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(.tafona/depende.sh:*),Bash(npm ci:*),Bash(npm test:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
             --max-turns 80
 
       # The reviewer, on the PR this run opened or updated. A PR made with
