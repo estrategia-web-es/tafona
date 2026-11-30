@@ -26,6 +26,8 @@ permissions:
   contents: read
   issues: write
   pull-requests: read
+  id-token: write   # the panel report proves who it is
+  actions: read     # and reads this job's steps
 
 jobs:
   publicar:
@@ -64,7 +66,17 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$LLAVE" > ~/.ssh/aplicar && chmod 600 ~/.ssh/aplicar
           ssh-keyscan -p 18765 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          tar -czf - -C "$TEMA" . | ssh -p 18765 -i ~/.ssh/aplicar -o IdentitiesOnly=yes -o BatchMode=yes "$USUARIO@$HOST" "aplicar $ETIQUETA"
+          # The server's output also goes to the panel report: a line
+          # «medida: <name> <value> [unit]» from aplicar.sh becomes a measure.
+          tar -czf - -C "$TEMA" . | ssh -p 18765 -i ~/.ssh/aplicar -o IdentitiesOnly=yes -o BatchMode=yes "$USUARIO@$HOST" "aplicar $ETIQUETA" 2>&1 | tee -a "$RUNNER_TEMP/tafona-medidas.txt"
+
+      - name: Informar al panel
+        if: always()
+        continue-on-error: true
+        uses: estrategia-web-es/tafona/.github/actions/informar@main
+        with:
+          task: publicar
+          result: ${{ job.status }}
 
   # Only once the deploy went well (needs): the issues of the release go to
   # «Publicado» and get verified. Shared with the plugin's publish flow.

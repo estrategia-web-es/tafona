@@ -77,6 +77,7 @@ jobs:
           gh label create nocturna -R "$REPO" --color fbca04 --description "Tafona: la abrió una tarea nocturna" --force >/dev/null
 
       - uses: anthropics/claude-code-action@v1
+        id: claude
         if: steps.cambios.outputs.commits != '0'
         env:
           HORAS: ${{ inputs.horas }}
@@ -98,3 +99,14 @@ jobs:
           claude_args: |
             --allowedTools "Bash(git log:*),Bash(git show:*),Bash(git diff:*),Bash(git blame:*),Bash(php -l:*),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
             --max-turns 40
+
+      # Without actions: read here (no caller grants it yet), the report goes
+      # without the steps; add it here AND in the caller to get them.
+      - name: Informar al panel
+        if: ${{ always() && steps.cambios.outputs.commits != '0' }}
+        continue-on-error: true
+        uses: estrategia-web-es/tafona/.github/actions/informar@main
+        with:
+          task: nocturna
+          result: ${{ job.status }}
+          claude-file: ${{ steps.claude.outputs.execution_file }}

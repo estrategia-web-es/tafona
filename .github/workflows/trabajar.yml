@@ -259,6 +259,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - uses: anthropics/claude-code-action@v1
+        id: claude
         if: steps.toca.outputs.tarea != ''
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -291,3 +292,14 @@ jobs:
           if [ "$ES_PR" = true ]; then pr=$N
           else pr=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --search "#$N in:body" --json number -q '.[0].number'); fi
           if [ -n "$pr" ]; then gh workflow run tafona.yml -R "$GITHUB_REPOSITORY" --ref "$RAMA" -f pr="$pr" && echo "revisora lanzada sobre #$pr"; else echo "sin PR que revisar"; fi
+
+      # Last: the figures of this job to Tafona's panel. Never fails the job.
+      - name: Informar al panel
+        if: ${{ always() && steps.toca.outputs.tarea != '' }}
+        continue-on-error: true
+        uses: estrategia-web-es/tafona/.github/actions/informar@main
+        with:
+          task: ${{ steps.toca.outputs.tarea == 'verificar' && 'verificar' || 'trabajar' }}
+          result: ${{ job.status }}
+          issue: ${{ github.event.issue.number }}
+          claude-file: ${{ steps.claude.outputs.execution_file }}

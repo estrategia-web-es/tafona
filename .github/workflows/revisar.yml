@@ -35,6 +35,7 @@ permissions:
   pull-requests: write
   issues: write
   id-token: write
+  actions: read   # the panel report reads this job's steps
 
 jobs:
   revisar:
@@ -81,6 +82,7 @@ jobs:
           gh label create tafona -R "$GITHUB_REPOSITORY" --color 5319e7 --description "Tafona: un fallo del proceso, no del proyecto" --force
 
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -139,3 +141,13 @@ jobs:
           OP=$(jq -r '.fields[] | select(.name=="Status") | .options[] | select(.name=="Espera tu OK") | .id' <<< "$CAMPOS")
           gh project item-edit --id "$ITEM" --project-id "$P" --field-id "$F" --single-select-option-id "$OP" >/dev/null
           echo "PR #${{ inputs.pr }} en el tablero, en «Espera tu OK»"
+
+      - name: Informar al panel
+        if: always()
+        continue-on-error: true
+        uses: estrategia-web-es/tafona/.github/actions/informar@main
+        with:
+          task: revisar
+          result: ${{ job.status }}
+          pr: ${{ inputs.pr }}
+          claude-file: ${{ steps.claude.outputs.execution_file }}

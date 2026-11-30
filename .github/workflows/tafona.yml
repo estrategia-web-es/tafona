@@ -27,7 +27,7 @@ jobs:
   # The reviewer too (added 26-11-2026: Tafona's own PRs had no verdict).
   revisar:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.user.type != 'Bot')
-    permissions: { contents: read, pull-requests: write, issues: write, id-token: write }
+    permissions: { contents: read, pull-requests: write, issues: write, id-token: write, actions: read }
     uses: ./.github/workflows/revisar.yml
     with:
       pr: ${{ inputs.pr || format('{0}', github.event.pull_request.number) }}

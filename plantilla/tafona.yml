@@ -41,7 +41,7 @@ jobs:
 
   revisar:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft && github.event.pull_request.user.type != 'Bot')
-    permissions: { contents: read, pull-requests: write, issues: write, id-token: write }
+    permissions: { contents: read, pull-requests: write, issues: write, id-token: write, actions: read }
     uses: estrategia-web-es/tafona/.github/workflows/revisar.yml@main
     with:
       pr: ${{ inputs.pr || format('{0}', github.event.pull_request.number) }}
@@ -53,7 +53,7 @@ jobs:
   # PROD_APLICAR_KEY; delete this job in a project with no child theme.
   publicar:
     if: github.event_name == 'release'
-    permissions: { contents: read, issues: write, pull-requests: read }
+    permissions: { contents: read, issues: write, pull-requests: read, id-token: write, actions: read }
     uses: estrategia-web-es/tafona/.github/workflows/publicar.yml@main
     with:
       prod_host: CAMBIAR

@@ -1,0 +1,91 @@
+# TAFONA · informar — the last step of every Tafona job: sends what the job
+# did to the panel (https://tafona.estrategiaweb.es, repo tafona-panel).
+#
+# What it sends, without the workflow measuring anything:
+#   - task, result, issue/PR;
+#   - when the job was queued and started (queue time = waiting for a runner);
+#   - every step with its seconds (GitHub's jobs API): checkout, tools,
+#     Claude, the deploy…;
+#   - Claude's «result» block (turns, tokens per model, equivalent cost,
+#     permission denials, duration), read from claude-code-action's file;
+#   - free MEASURES that earlier steps left in $RUNNER_TEMP/tafona-medidas.jsonl,
+#     one JSON per line:
+#       echo '{"name":"tests.level3","value":12,"unit":"tests"}' >> "$RUNNER_TEMP/tafona-medidas.jsonl"
+#     Names: dotted lowercase (tests.level1, tests.browser, build, aplicar.backup).
+#     Lines starting with «medida: <name> <value> [unit]» in $RUNNER_TEMP/tafona-medidas.txt
+#     are also read, for scripts that print rather than write JSON (aplicar.sh).
+#
+# How to maintain:
+#   - It NEVER fails the job: a report that does not arrive is a warning, not
+#     a red job. Use it with `if: always()` and `continue-on-error: true`.
+#   - It needs, in the job AND in the caller (each project's tafona.yml):
+#     `id-token: write` (to prove who it is; without it, nothing is sent) and
+#     `actions: read` (for the steps; without it, the report goes without
+#     steps and says so).
+#   - The panel accepts only Tafona's reusable workflows (checkClaims in
+#     tafona-panel/services/job.js): calling this from a project's own
+#     workflow gets a 403.
+#   - The trap: the jobs API lists every job of the run; ours is the one
+#     running on THIS runner (runner_name), not the first in the list.
+name: Tafona · informar
+description: Send this job's figures to Tafona's panel
+inputs:
+  task: { description: "trabajar | revisar | publicar | aplicar | verificar | nocturna", required: true }
+  result: { description: "job.status (success | failure | cancelled)", required: true }
+  issue: { description: "Issue number, if any", default: "" }
+  pr: { description: "PR number, if any", default: "" }
+  claude-file: { description: "claude-code-action's execution file", default: "" }
+  github-token: { description: "A token with actions: read", default: "${{ github.token }}" }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TASK: ${{ inputs.task }}
+        RESULT: ${{ inputs.result }}
+        ISSUE: ${{ inputs.issue }}
+        PR: ${{ inputs.pr }}
+        CLAUDE_FILE: ${{ inputs.claude-file }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        PANEL: https://tafona.estrategiaweb.es/api/jobs
+      run: |
+        set -uo pipefail
+        if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          echo "::warning::Tafona · informar: sin id-token: write, no se envía nada al panel"; exit 0
+        fi
+        OIDC=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=tafona-panel" | jq -r .value) || OIDC=""
+        [ -n "$OIDC" ] || { echo "::warning::Tafona · informar: no se pudo pedir el token OIDC"; exit 0; }
+
+        # This job, by runner. Without actions: read, no steps.
+        JOB='{}'
+        if J=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/${GITHUB_RUN_ATTEMPT:-1}/jobs?per_page=100" 2>/dev/null); then
+          JOB=$(jq --arg r "$RUNNER_NAME" '[.jobs[] | select(.runner_name == $r and .status == "in_progress")] | first // {}' <<< "$J")
+        else
+          echo "::warning::Tafona · informar: sin actions: read, el informe va sin los pasos"
+        fi
+
+        # Claude's «result» block: the last entry of type result.
+        F="${CLAUDE_FILE:-$RUNNER_TEMP/claude-execution-output.json}"
+        CLAUDE=null
+        [ -s "$F" ] && CLAUDE=$(jq '[.[]? | select(.type == "result")] | last // null' "$F" 2>/dev/null || echo null)
+
+        # Free measures: JSON lines, plus «medida: name value [unit]» lines.
+        M="$RUNNER_TEMP/tafona-medidas.jsonl"; touch "$M"
+        T="$RUNNER_TEMP/tafona-medidas.txt"
+        [ -s "$T" ] && sed -nE 's/^.*medida: ([a-z0-9._-]+) ([0-9.]+)( ([A-Za-z%]+))?.*$/{"name":"\1","value":\2,"unit":"\4"}/p' "$T" >> "$M"
+        MEASURES=$(jq -s '[.[] | select(type == "object")]' "$M" 2>/dev/null || echo '[]')
+
+        BODY=$(jq -n \
+          --arg task "$TASK" --arg result "$RESULT" --arg issue "$ISSUE" --arg pr "$PR" \
+          --argjson job "$JOB" --argjson claude "$CLAUDE" --argjson measures "$MEASURES" \
+          '{task: $task, result: $result, issue: $issue, pr: $pr,
+            created_at: $job.created_at, started_at: $job.started_at,
+            finished_at: (now | todate),
+            steps: [($job.steps // [])[] | {number, name, started_at, completed_at, conclusion}],
+            claude: $claude, measures: $measures}')
+
+        R=$(curl -s -m 30 -w '\n%{http_code}' -X POST "$PANEL" -H "Authorization: Bearer $OIDC" -H 'content-type: application/json' --data-binary "$BODY") || R=$'\n000'
+        CODE=$(tail -n1 <<< "$R")
+        if [ "$CODE" = "201" ]; then echo "Tafona · informar: $(head -n -1 <<< "$R")"
+        else echo "::warning::Tafona · informar: el panel contestó $CODE: $(head -n -1 <<< "$R")"; fi
+        exit 0
