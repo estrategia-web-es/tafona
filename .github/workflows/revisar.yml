@@ -71,6 +71,9 @@ jobs:
 
   revisar:
     needs: pruebas
+    # Even if «pruebas» failed outright (timeout): the reviewer still runs
+    # and says there is no result.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
