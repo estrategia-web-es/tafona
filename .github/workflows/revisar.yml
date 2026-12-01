@@ -64,6 +64,17 @@ jobs:
           path: pr
           fetch-depth: 1
 
+      # Level-1 tests of the PR (Armazón, row 7). continue-on-error: the
+      # reviewer must be able to say why it is red (she reads tafona-nivel1.md).
+      # BEFORE «Herramientas y etiquetas» on purpose: it runs the PR's code
+      # (npm ci, node), and the production read key is not on disk yet.
+      - name: Pruebas de nivel 1
+        id: nivel1
+        continue-on-error: true
+        uses: estrategia-web-es/tafona/.github/actions/nivel1@main
+        with:
+          path: pr
+
       - name: Herramientas y etiquetas
         env:
           LLAVE: ${{ secrets.PROD_LECTURA_KEY }}
@@ -97,6 +108,7 @@ jobs:
             - Si trae un script de WordPress: copia previa, --seco, cómo se deshace, el valor por la entrada estándar en `wp option patch` (printf '%s' "$v" | wp option patch …) y ICL_STRING_TRANSLATION_COMPLETE (no ICL_TL_COMPLETE). NO lo ejecutes: lee tú con `ssh prod wp …` los valores que su --seco imprimiría y di si coinciden con lo que la PR da por supuesto.
             - Contra la web real: `ssh prod wp <lectura>`, `ssh prod pagina /ruta` (solo lectura). curl contra nuestras webs recibe el antibots.
             - Lo que no puedas comprobar, DILO.
+            - Las PRUEBAS DE NIVEL 1: lee $RUNNER_TEMP/tafona-nivel1.md (las corrió el paso «Pruebas de nivel 1» sobre pr/). Si el nivel 1 está en rojo o hay pruebas sin nivel declarado, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no tiene pruebas de nivel 1, menciónalo en una línea, sin bloquear.
 
             2. CLASIFICA. Es DECIDE si se cumple cualquiera; si ninguna, RUTINA:
             - texto que verá el público escrito a mano (no cuentan %%excerpt%%, %%term_description%%, el título de la página);
@@ -118,7 +130,7 @@ jobs:
 
             MODO SOMBRA (desde el 26-11-2026): no apruebas ni fusionas nada.
           claude_args: |
-            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh issue view:*),Bash(php -l:*),Bash(bash -n:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch"
+            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh issue view:*),Bash(php -l:*),Bash(bash -n:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(cat:*),WebSearch"
             --max-turns 40
 
       # The PR is the card while it waits for a person: on the board with

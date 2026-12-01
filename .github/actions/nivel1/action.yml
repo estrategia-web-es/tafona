@@ -7,13 +7,18 @@
 # A test file with no «// NIVEL:» on its first line FAILS the step and is
 # named: a test that does not run looks like it covers something.
 # Each file runs alone, `node <file>` from the project root.
+# Boundary case, by NAME: tests/navegador-*.test.mjs (the Armazón's browser
+# checks) are level 1 but read what a browser run saved; on a fresh runner
+# there is none. They are listed as «pendientes de navegador», not run,
+# until phase 2 runs the browser first (lavanderia-mallorca, 1-12-2026).
 #
 # What it leaves:
 #   - $RUNNER_TEMP/tafona-nivel1.md (and the step summary): green/red counts,
 #     which ones, last 30 lines of each red one. The reviewer reads it.
 #   - measures in $RUNNER_TEMP/tafona-medidas.jsonl (read by «informar»):
 #     tests.level1.files (tests), tests.level1.failed (tests),
-#     tests.level1.seconds (s), tests.level1.unlevelled (tests).
+#     tests.level1.seconds (s), tests.level1.unlevelled (tests),
+#     tests.browser.pending (tests).
 #     DO NOT rename them without changing the panel (tafona-panel).
 #   - output `result`: green | red | none. No level-1 tests is NOT an error:
 #     it is green with files = 0, and that zero is data we want to see.

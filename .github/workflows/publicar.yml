@@ -54,6 +54,13 @@ jobs:
           grep -m1 '^[[:space:]]*Version:' "$TEMA/style.css" | grep -qx "[[:space:]]*Version: $V" || { echo "::error::no se pudo escribir Version: $V en $TEMA/style.css"; exit 1; }
           echo "Version: $V"
 
+      # Level-1 tests before deploying (Armazón, row 7). NO continue-on-error:
+      # red means no deploy; «Informar al panel» (always) records the failure.
+      - name: Pruebas de nivel 1
+        uses: estrategia-web-es/tafona/.github/actions/nivel1@main
+        with:
+          path: .
+
       - name: Desplegar (el guardián del servidor hace el resto)
         env:
           ETIQUETA: "${{ github.event.release.tag_name }}"

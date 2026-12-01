@@ -10,10 +10,16 @@ cd "$RUTA" || { echo "::error::no existe la carpeta $RUTA"; exit 1; }
 touch "$MEDIDAS"
 
 shopt -s nullglob
-unlevelled=(); level1=()
+unlevelled=(); level1=(); browser=()
 for f in tests/*.test.mjs tests/*.test.js tests/*.test.cjs test/*.test.mjs test/*.test.js test/*.test.cjs; do
   first=$(head -n1 "$f" | tr -d '\r' | sed 's/^\xEF\xBB\xBF//')
-  if [[ "$first" =~ ^//[[:space:]]*NIVEL:[[:space:]]*1([^0-9]|$) ]]; then level1+=("$f")
+  # Browser checks (Armazón: tests/navegador-<name>.test.mjs) are level 1
+  # because they only READ, but they read what a browser run saved before:
+  # on a fresh runner there is none, and they would always be red (measured
+  # 1-12-2026 on lavanderia-mallorca: 9 of 25). Counted apart until phase 2
+  # runs the browser first. Matched by NAME, the Armazón's convention.
+  if [[ "$(basename "$f")" == navegador-* ]]; then browser+=("$f")
+  elif [[ "$first" =~ ^//[[:space:]]*NIVEL:[[:space:]]*1([^0-9]|$) ]]; then level1+=("$f")
   elif [[ "$first" =~ ^//[[:space:]]*NIVEL: ]]; then :   # another level or BANCO DE TRABAJO: not ours
   else unlevelled+=("$f"); fi
 done
@@ -44,6 +50,10 @@ else result=green; fi
     echo; echo "**Sin nivel declarado** (la primera línea debe ser \`// NIVEL: <n>\`; una prueba que no corre parece que cubre algo):"
     printf -- '- `%s`\n' "${unlevelled[@]}"
   fi
+  if [ ${#browser[@]} -gt 0 ]; then
+    echo; echo "**Pendientes de navegador** (${#browser[@]}, no se corren aquí: leen lo que guarda una pasada de navegador, que es la fase 2):"
+    printf -- '- `%s`\n' "${browser[@]}"
+  fi
   if [ -n "$salidas" ]; then echo; echo "Salida (últimas 30 líneas) de las que fallan:"; echo "$salidas"; fi
 } > "$RESUMEN"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$RESUMEN" >> "$GITHUB_STEP_SUMMARY"; fi
@@ -54,6 +64,7 @@ medida tests.level1.files ${#level1[@]} tests
 medida tests.level1.failed ${#rojas[@]} tests
 medida tests.level1.seconds "$total" s
 medida tests.level1.unlevelled ${#unlevelled[@]} tests
+medida tests.browser.pending ${#browser[@]} tests
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "result=$result" >> "$GITHUB_OUTPUT"; fi
 for f in "${unlevelled[@]}"; do echo "::error file=$f::prueba sin «// NIVEL:» en la primera línea"; done
