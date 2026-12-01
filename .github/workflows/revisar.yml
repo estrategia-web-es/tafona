@@ -38,7 +38,39 @@ permissions:
   actions: read   # the panel report reads this job's steps
 
 jobs:
+  # Level-1 tests of the PR (Armazón, row 7) on a machine of their OWN, with
+  # NO secrets: they run the PR's code (npm ci, node), and code that runs
+  # where a secret later lands can leave something behind for the next step
+  # ($GITHUB_ENV, a binary on the PATH). The reviewer only gets the summary,
+  # as an artifact. Do not add a secret or a token to this job.
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{ inputs.pr }}/head
+          path: pr
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Pruebas de nivel 1
+        continue-on-error: true   # the reviewer must be able to say why it is red
+        uses: estrategia-web-es/tafona/.github/actions/nivel1@main
+        with:
+          path: pr
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tafona-nivel1
+          path: |
+            ${{ runner.temp }}/tafona-nivel1.md
+            ${{ runner.temp }}/tafona-medidas.jsonl
+          if-no-files-found: ignore
+          retention-days: 7
+
   revisar:
+    needs: pruebas
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -63,17 +95,16 @@ jobs:
           ref: refs/pull/${{ inputs.pr }}/head
           path: pr
           fetch-depth: 1
+          persist-credentials: false
 
-      # Level-1 tests of the PR (Armazón, row 7). continue-on-error: the
-      # reviewer must be able to say why it is red (she reads tafona-nivel1.md).
-      # BEFORE «Herramientas y etiquetas» on purpose: it runs the PR's code
-      # (npm ci, node), and the production read key is not on disk yet.
-      - name: Pruebas de nivel 1
-        id: nivel1
+      # The summary and measures of the «pruebas» job (tafona-nivel1.md, read
+      # by the reviewer; tafona-medidas.jsonl, read by «informar»).
+      - name: Resultado de las pruebas de nivel 1
         continue-on-error: true
-        uses: estrategia-web-es/tafona/.github/actions/nivel1@main
+        uses: actions/download-artifact@v4
         with:
-          path: pr
+          name: tafona-nivel1
+          path: ${{ runner.temp }}
 
       - name: Herramientas y etiquetas
         env:
@@ -108,7 +139,7 @@ jobs:
             - Si trae un script de WordPress: copia previa, --seco, cómo se deshace, el valor por la entrada estándar en `wp option patch` (printf '%s' "$v" | wp option patch …) y ICL_STRING_TRANSLATION_COMPLETE (no ICL_TL_COMPLETE). NO lo ejecutes: lee tú con `ssh prod wp …` los valores que su --seco imprimiría y di si coinciden con lo que la PR da por supuesto.
             - Contra la web real: `ssh prod wp <lectura>`, `ssh prod pagina /ruta` (solo lectura). curl contra nuestras webs recibe el antibots.
             - Lo que no puedas comprobar, DILO.
-            - Las PRUEBAS DE NIVEL 1: lee $RUNNER_TEMP/tafona-nivel1.md (las corrió el paso «Pruebas de nivel 1» sobre pr/). Si el nivel 1 está en rojo o hay pruebas sin nivel declarado, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no tiene pruebas de nivel 1, menciónalo en una línea, sin bloquear.
+            - Las PRUEBAS DE NIVEL 1: lee $RUNNER_TEMP/tafona-nivel1.md (las corrió el trabajo «pruebas» sobre la PR, en otra máquina; si el fichero no está, dilo: no hay resultado, y eso no es un verde). Si el nivel 1 está en rojo o hay pruebas sin nivel declarado, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no tiene pruebas de nivel 1, menciónalo en una línea, sin bloquear.
 
             2. CLASIFICA. Es DECIDE si se cumple cualquiera; si ninguna, RUTINA:
             - texto que verá el público escrito a mano (no cuentan %%excerpt%%, %%term_description%%, el título de la página);
