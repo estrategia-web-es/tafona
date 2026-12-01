@@ -1,0 +1,97 @@
+# TAFONA · publicar — reusable workflow: on a release of a site's repo, deploy
+# the child theme to its server, and then publicado.yml moves the issues of
+# that release to «Publicado» (label «publicado», which starts verification).
+#
+# Moved here from plantilla/ by hand on 29-11-2026 (the bot cannot push to
+# .github/workflows): changes to this file go up from a PC (tafona#4).
+#
+# Needs the secret PROD_APLICAR_KEY (private half of the apply key, bound on
+# the server to servidor/aplicar.sh; see docs/alta-de-proyecto.md, 4 bis) and,
+# for publicado, TAFONA_APP_ID and TAFONA_APP_KEY. Nothing is installed by this
+# file. The trap: SiteGround's SSH is on port 18765, not 22.
+name: Tafona · publicar
+
+on:
+  workflow_call:
+    inputs:
+      prod_host: { type: string, required: true }
+      prod_user: { type: string, required: true }
+      tema_repo: { type: string, required: true, description: "dir of the child theme in the repo, e.g. wp-content/themes/mi-hijo" }
+    secrets:
+      PROD_APLICAR_KEY: { required: true }
+      TAFONA_APP_ID: { required: false }   # for publicado.yml: board and verification
+      TAFONA_APP_KEY: { required: false }
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  id-token: write   # the panel report proves who it is
+  actions: read     # and reads this job's steps
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.release.tag_name }}", fetch-depth: 0 }
+
+      # The version is the TAG's, written here into the package only (David,
+      # 29-11-2026): PRs never touch «Version:», because two PRs in parallel
+      # always collided on it (estrategiaweb-es#17/#19, gastronomicament-cat
+      # #46/#47) and the one who publishes, not the one who changes, decides
+      # the number. In the repo, style.css carries a placeholder.
+      - name: La versión del tema la pone la etiqueta
+        env: { ETIQUETA: "${{ github.event.release.tag_name }}", TEMA: "${{ inputs.tema_repo }}" }
+        run: |
+          set -euo pipefail
+          [[ "$ETIQUETA" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "::error::La etiqueta «$ETIQUETA» no es vX.Y.Z"; exit 1; }
+          V=${BASH_REMATCH[1]}
+          grep -q '^[[:space:]]*Version:' "$TEMA/style.css" || { echo "::error::$TEMA/style.css no tiene línea «Version:»"; exit 1; }
+          sed -i -E "0,/^([[:space:]]*Version:).*/s//\1 $V/" "$TEMA/style.css"
+          # sed -i does not fail when nothing matches: check the result.
+          grep -m1 '^[[:space:]]*Version:' "$TEMA/style.css" | grep -qx "[[:space:]]*Version: $V" || { echo "::error::no se pudo escribir Version: $V en $TEMA/style.css"; exit 1; }
+          echo "Version: $V"
+
+      # Level-1 tests before deploying (Armazón, row 7). NO continue-on-error:
+      # red means no deploy; «Informar al panel» (always) records the failure.
+      - name: Pruebas de nivel 1
+        uses: estrategia-web-es/tafona/.github/actions/nivel1@main
+        with:
+          path: .
+
+      - name: Desplegar (el guardián del servidor hace el resto)
+        env:
+          ETIQUETA: "${{ github.event.release.tag_name }}"
+          TEMA: "${{ inputs.tema_repo }}"
+          HOST: "${{ inputs.prod_host }}"
+          USUARIO: "${{ inputs.prod_user }}"
+          LLAVE: "${{ secrets.PROD_APLICAR_KEY }}"
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$LLAVE" > ~/.ssh/aplicar && chmod 600 ~/.ssh/aplicar
+          ssh-keyscan -p 18765 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # The server's output also goes to the panel report: a line
+          # «medida: <name> <value> [unit]» from aplicar.sh becomes a measure.
+          tar -czf - -C "$TEMA" . | ssh -p 18765 -i ~/.ssh/aplicar -o IdentitiesOnly=yes -o BatchMode=yes "$USUARIO@$HOST" "aplicar $ETIQUETA" 2>&1 | tee -a "$RUNNER_TEMP/tafona-medidas.txt"
+
+      - name: Informar al panel
+        if: always()
+        continue-on-error: true
+        uses: estrategia-web-es/tafona/.github/actions/informar@main
+        with:
+          task: publicar
+          result: ${{ job.status }}
+
+  # Only once the deploy went well (needs): the issues of the release go to
+  # «Publicado» and get verified. Shared with the plugin's publish flow.
+  publicado:
+    needs: publicar
+    uses: estrategia-web-es/tafona/.github/workflows/publicado.yml@main
+    with:
+      version: ${{ github.event.release.tag_name }}
+    secrets:
+      TAFONA_APP_ID: ${{ secrets.TAFONA_APP_ID }}
+      TAFONA_APP_KEY: ${{ secrets.TAFONA_APP_KEY }}
