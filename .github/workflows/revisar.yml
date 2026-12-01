@@ -97,14 +97,25 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # The summary and measures of the «pruebas» job (tafona-nivel1.md, read
-      # by the reviewer; tafona-medidas.jsonl, read by «informar»).
+      # The summary and measures of the «pruebas» job: tafona-medidas.jsonl
+      # stays in $RUNNER_TEMP for «informar»; the summary is copied to
+      # .tafona/nivel1.md because Claude Code only reads inside the working
+      # directory (#44: `cat $RUNNER_TEMP/…` was denied).
+      # What this summary is NOT: proof. The PR's code ran in that job and
+      # could write it as it pleased (a fake green). It is a quality gate, not
+      # a security boundary — that boundary is that the job has no secrets
+      # (David's OK on #45). The person who merges still reads the diff.
       - name: Resultado de las pruebas de nivel 1
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: tafona-nivel1
           path: ${{ runner.temp }}
+      - name: El resumen, donde la revisora lo puede leer
+        run: |
+          mkdir -p .tafona
+          if [ -f "$RUNNER_TEMP/tafona-nivel1.md" ]; then cp "$RUNNER_TEMP/tafona-nivel1.md" .tafona/nivel1.md
+          else echo "NO HAY RESULTADO de las pruebas de nivel 1 (el trabajo «pruebas» no dejó resumen)." > .tafona/nivel1.md; fi
 
       - name: Herramientas y etiquetas
         env:
@@ -139,7 +150,7 @@ jobs:
             - Si trae un script de WordPress: copia previa, --seco, cómo se deshace, el valor por la entrada estándar en `wp option patch` (printf '%s' "$v" | wp option patch …) y ICL_STRING_TRANSLATION_COMPLETE (no ICL_TL_COMPLETE). NO lo ejecutes: lee tú con `ssh prod wp …` los valores que su --seco imprimiría y di si coinciden con lo que la PR da por supuesto.
             - Contra la web real: `ssh prod wp <lectura>`, `ssh prod pagina /ruta` (solo lectura). curl contra nuestras webs recibe el antibots.
             - Lo que no puedas comprobar, DILO.
-            - Las PRUEBAS DE NIVEL 1: lee $RUNNER_TEMP/tafona-nivel1.md (las corrió el trabajo «pruebas» sobre la PR, en otra máquina; si el fichero no está, dilo: no hay resultado, y eso no es un verde). Si el nivel 1 está en rojo o hay pruebas sin nivel declarado, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no tiene pruebas de nivel 1, menciónalo en una línea, sin bloquear.
+            - Las PRUEBAS DE NIVEL 1: lee .tafona/nivel1.md con Read (las corrió el trabajo «pruebas» sobre la PR, en otra máquina; si dice que no hay resultado, dilo: eso no es un verde). Si el nivel 1 está en rojo o hay pruebas sin nivel declarado, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no tiene pruebas de nivel 1, menciónalo en una línea, sin bloquear.
 
             2. CLASIFICA. Es DECIDE si se cumple cualquiera; si ninguna, RUTINA:
             - texto que verá el público escrito a mano (no cuentan %%excerpt%%, %%term_description%%, el título de la página);
