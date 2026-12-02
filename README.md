@@ -109,8 +109,13 @@ manual; la bandeja de clasificar y la verificación de la auditoría, en
 
 - **Un proyecto nuevo** entra con: el fichero que engancha Tafona, los tres
   secretos (`CLAUDE_CODE_OAUTH_TOKEN`, `PROD_LECTURA_KEY`, y `TAFONA_APP_ID`
-  con `TAFONA_APP_KEY`, los de la GitHub App que escribe en el tablero; se
-  copian desde 1Password con `herramientas/secretos-app.sh`), la llave de solo
+  con `TAFONA_APP_KEY`, los de la GitHub App que escribe en el tablero).
+  `CLAUDE_CODE_OAUTH_TOKEN` es de la suscripción de Claude de
+  proyectos@estrategiaweb.es (no la personal de David), caduca hacia el
+  29-11-2027 y está en 1Password, baúl Estrategia Web, «Claude - token de
+  GitHub Actions» (su nota dice cómo se genera y se renueva). Se copia con
+  `op read "op://Estrategia Web/Claude - token de GitHub Actions/credential" | gh secret set CLAUDE_CODE_OAUTH_TOKEN -R estrategia-web-es/<repo>`
+  o, junto con los de la App, con `herramientas/secretos-app.sh`), la llave de solo
   lectura en su servidor y, si tiene auditoría, su línea en `sitios.json` de
   `auditoria-tool`.
 - **Una fuente nueva** solo tiene que abrir issues con la etiqueta `tafona` y
