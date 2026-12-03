@@ -28,6 +28,15 @@ on:
   #   - cron: "30 3 * * *"   # 03:30 UTC
 
 jobs:
+  # Level-1 tests on every PR, in a job with NO secrets (tafona#46): leaves a
+  # green or red check that the reviewer reads (`gh pr checks`). Do not add
+  # `secrets:` or `secrets: inherit` here. The project declares what to run
+  # (docs/alta-de-proyecto.md, punto 6); with nothing declared it FAILS.
+  pruebas:
+    if: github.event_name == 'pull_request'
+    permissions: { contents: read }
+    uses: estrategia-web-es/tafona/.github/workflows/pruebas.yml@main
+
   trabajar:
     if: github.event_name == 'issues' || github.event_name == 'issue_comment'
     # A called workflow can never have MORE permissions than its caller gives.

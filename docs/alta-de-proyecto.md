@@ -59,6 +59,29 @@ no instala nada en el servidor. Una por web.
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
 veredicto de la revisora y la tarjeta en el tablero.
 
+## 6. Qué declara el proyecto para el check «pruebas»
+
+El job `pruebas` de `tafona.yml` (sin ningún secreto, en Linux, con Node 22 y
+PHP 8.3 con la extensión zip) deja en cada PR un check verde o rojo; la
+revisora y la verificación lo leen con `gh pr checks` y no ejecutan nada de
+la PR. El proyecto dice qué se ejecuta de UNA de estas dos maneras:
+
+1. **`.tafona/nivel1.cmd`**: la primera línea que no esté vacía ni empiece por
+   `#` es el comando, desde la raíz (`npm test`, `node tests/run.mjs --nivel 1`).
+   Si hay `package-lock.json`, antes se hace `npm ci`.
+2. **Sin fichero**: cada `tests/*.test.{mjs,js,cjs}` o `test/*.test.{mjs,js,cjs}`
+   cuya primera línea sea `// NIVEL: 1` (lo mismo que la acción `nivel1`).
+
+Si no declara ninguna, el job **falla** con un mensaje que lo dice: no pasa
+en verde. Las pruebas que necesitan un WordPress local son de nivel 2 y no
+entran. El flujo está en `propuestas/workflows/pruebas.yml` hasta que una
+persona lo copie a `.github/workflows/pruebas.yml`.
+
+**Trampa:** el comando sale de la propia PR, así que una PR puede cambiar lo
+que se ejecuta. El check es una puerta de calidad, no una frontera de
+seguridad; la frontera es que el job no tiene secretos. Quien fusiona sigue
+leyendo el diff.
+
 ## Repos públicos (el plugin, la propia Tafona)
 
 - Un repo **público** no puede usar flujos de uno **privado**: por eso Tafona

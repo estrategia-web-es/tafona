@@ -1,0 +1,82 @@
+# TAFONA · pruebas — a check on EVERY PR with the project's level-1 tests, on
+# Linux, in a job with NO SECRETS. It leaves a green or red check; the
+# reviewer and the verification READ it (`gh pr checks`), they run nothing
+# (tafona#46: with the production key at hand, running a PR's code is risky).
+#
+# Called from each project's tafona.yml (job «pruebas», see plantilla/).
+# What the project declares (docs/alta-de-proyecto.md, punto 6):
+#   1. .tafona/nivel1.cmd: first non-empty line not starting with «#» is the
+#      command, run from the root (`npm test`, `node tests/run.mjs --nivel 1`);
+#   2. or, with no such file, the tests that DISCOVER themselves by their first
+#      line `// NIVEL: 1` (action nivel1).
+#   Neither declared → the job FAILS saying so. It never passes green because
+#   there was nothing to run.
+#
+# How to maintain:
+#   - NO secrets here, no `secrets: inherit` in the caller, `contents: read`.
+#     Code of the PR runs in this job; do not add a secret or a token to it.
+#   - Node (22) and PHP (8.3, extension zip) are installed: the plugin's deploy
+#     tests fail without `php`. Level 2 (needs a local WordPress) does NOT
+#     belong in level 1.
+#   - The trap: the command comes from the PR itself, so a PR can change what
+#     runs (even make it `true`). The check is a quality gate, not a security
+#     boundary; whoever merges still reads the diff (same as revisar.yml).
+#   - The caller's trigger is `pull_request`: a PR from a fork gets no secrets
+#     anyway, which is what we want here.
+name: Tafona · pruebas
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: zip
+          tools: none
+      - name: Qué declara el proyecto
+        id: declarado
+        run: |
+          cmd=""
+          if [ -f .tafona/nivel1.cmd ]; then
+            cmd=$(tr -d '\r' < .tafona/nivel1.cmd | grep -v '^[[:space:]]*\(#\|$\)' | head -n1 || true)
+            if [ -z "$cmd" ]; then
+              echo "::error::.tafona/nivel1.cmd existe pero no tiene ningún comando (una línea que no empiece por #)"
+              exit 1
+            fi
+          fi
+          echo "cmd=$cmd" >> "$GITHUB_OUTPUT"
+      - name: npm ci (si hay package-lock.json)
+        if: steps.declarado.outputs.cmd != ''
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else echo "sin package-lock.json: no se instala nada"; fi
+      - name: Pruebas de nivel 1 (el comando que declara el proyecto)
+        if: steps.declarado.outputs.cmd != ''
+        env:
+          CMD: ${{ steps.declarado.outputs.cmd }}
+        run: |
+          echo "### Pruebas de nivel 1" >> "$GITHUB_STEP_SUMMARY"
+          echo "Comando declarado en \`.tafona/nivel1.cmd\`: \`$CMD\`" >> "$GITHUB_STEP_SUMMARY"
+          bash -c "$CMD"
+      - name: Pruebas de nivel 1 (las que se descubren por «// NIVEL: 1»)
+        id: descubiertas
+        if: steps.declarado.outputs.cmd == ''
+        uses: estrategia-web-es/tafona/.github/actions/nivel1@main
+      - name: Sin pruebas de nivel 1 declaradas
+        if: steps.declarado.outputs.cmd == '' && steps.descubiertas.outputs.result == 'none'
+        run: |
+          echo "::error::Este proyecto no declara pruebas de nivel 1: ni .tafona/nivel1.cmd ni ningún tests/*.test.* con «// NIVEL: 1» en la primera línea. Declara una de las dos (docs/alta-de-proyecto.md de Tafona, punto 6). Un check en verde sin pruebas no vale."
+          exit 1
