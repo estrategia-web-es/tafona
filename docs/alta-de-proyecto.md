@@ -67,6 +67,18 @@ no instala nada en el servidor. Una por web.
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
 veredicto de la revisora y la tarjeta en el tablero.
 
+## 5 bis. Pruebas de nivel 1 (qué cuenta la acción `nivel1`)
+
+El job `pruebas` (sin secretos, en Linux con Node 22 y PHP 8.3 con zip) corre
+cada fichero `tests/*.test.{mjs,js,cjs}` y `test/*.test.{mjs,js,cjs}`, **y
+también `modules/*/tests/` y `modules/*/test/`** (los módulos del plugin), cuya
+primera línea sea `// NIVEL: 1`. Sin esa marca, el fichero cuenta como fallo.
+Las de integración que necesitan un WordPress levantado NO son nivel 1.
+La revisora lee el resultado (`.tafona/nivel1.md`) y la verificación lo lee con
+`gh pr checks`; ninguna ejecuta `node tests/…` con la llave de producción.
+La trampa: una prueba en una carpeta que la acción no recorre no se cuenta, y
+«10 en verde» no dice nada de ella.
+
 ## Repos públicos (el plugin, la propia Tafona)
 
 - Un repo **público** no puede usar flujos de uno **privado**: por eso Tafona
