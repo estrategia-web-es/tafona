@@ -1,0 +1,73 @@
+# TAFONA · vigilar el arranque — cada día mira la última ejecución de
+# tafona.yml en cada repo de Tafona y, si acabó en startup_failure, abre una
+# issue aquí. Un startup_failure no comenta en ningún sitio: en auditoria-tool
+# (#49) ninguna PR se revisó durante dos días y nadie se enteró.
+#
+# DESTINO: .github/workflows/vigilar-arranque.yml (está en propuestas/ porque
+# la app de GitHub de Claude no puede escribir en .github/workflows: una
+# persona lo mueve con `git mv`). Sin Claude: no gasta nada.
+#
+# Necesita el token de la App de Tafona (TAFONA_APP_ID y TAFONA_APP_KEY, ya
+# puestos en este repo) con permiso Actions: read sobre los repos de la lista.
+# Si la App no lo tiene, el paso da un aviso por repo en el log.
+#
+# Mantener REPOS igual que TODOS en herramientas/secretos-app.sh.
+name: Tafona · vigilar el arranque
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ORG: estrategia-web-es
+      REPOS: tafona estrategia-web-wp-plugin gastronomicament-cat estrategiaweb-es auditoria-tool llardestels-com
+    steps:
+      - name: Token de Tafona (la App)
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+
+      - name: Última ejecución de tafona.yml en cada repo
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          AQUI: ${{ github.repository }}
+        run: |
+          gh label create tafona -R "$AQUI" --color 5319e7 --description "Tafona: fallo del proceso" --force >/dev/null
+          for r in $REPOS; do
+            # La ruta, no el nombre: un startup_failure no tiene nombre de flujo.
+            if ! out=$(gh api "repos/$ORG/$r/actions/runs?per_page=30" \
+                --jq '[.workflow_runs[] | select(.path==".github/workflows/tafona.yml")][0] | [.conclusion // .status, .html_url, .head_branch, .created_at] | @tsv' 2>&1); then
+              echo "::warning::$r: no se pudo leer sus ejecuciones: $out"
+              continue
+            fi
+            IFS=$'\t' read -r estado url rama cuando <<<"$out"
+            echo "$r: $estado ($cuando)"
+            [ "$estado" = startup_failure ] || continue
+
+            titulo="Tafona: tafona.yml de $r no arranca (startup_failure)"
+            if [ -n "$(gh issue list -R "$AQUI" --label tafona --state open --search "\"$titulo\" in:title" --json number --jq '.[0].number')" ]; then
+              echo "$r: ya hay issue abierta"; continue
+            fi
+            {
+              echo "La última ejecución de \`.github/workflows/tafona.yml\` en **$ORG/$r** acabó en \`startup_failure\` ($cuando, rama \`$rama\`): $url"
+              echo
+              echo "Mientras siga así, ni las issues ni las PR de ese repo se atienden, y no avisa en ningún sitio."
+              echo
+              echo "Causa habitual (#49): un flujo reutilizable de Tafona pidió un permiso nuevo y el \`tafona.yml\` del repo no lo da en el job que lo llama. Compara los \`permissions\` de cada job con \`plantilla/tafona.yml\`."
+              echo
+              echo "Cómo se verifica: una ejecución nueva de tafona.yml en $r que no sea startup_failure."
+            } > cuerpo.md
+            gh issue create -R "$AQUI" --label tafona --title "$titulo" --body-file cuerpo.md
+          done
