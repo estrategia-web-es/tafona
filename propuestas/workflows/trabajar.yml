@@ -285,6 +285,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           N: ${{ github.event.issue.number }}
+          TAREA: ${{ steps.toca.outputs.tarea }}
           ES_PR: ${{ github.event.issue.pull_request != null }}
           # The repo's own main branch: not every project calls it «main»
           # (lavanderia-mallorca is «master»; first test, 29-11-2026).
@@ -303,7 +304,10 @@ jobs:
               if [ "$cuantas" -eq 0 ]; then aviso="La revisora NO se ha lanzado: no hay ninguna PR abierta con «Refs #$N»."
               else aviso="La revisora NO se ha lanzado: hay $cuantas PR abiertas con «Refs #$N» ($(printf '%s' "$prs" | sed 's/^/#/' | paste -sd, -)). Lánzala a mano sobre la correcta."; fi
               echo "::warning::$aviso"
-              gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "$aviso" || true
+              # Only when the job should have opened or updated a PR (arreglar,
+              # retomar). A «comentario» that opens none is not a failure: a
+              # comment in every answer-only issue would be noise (David, 4-12-2026).
+              if [ "$TAREA" != comentario ]; then gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "$aviso" || true; fi
             fi
           fi
           if [ -n "$pr" ]; then gh workflow run tafona.yml -R "$GITHUB_REPOSITORY" --ref "$RAMA" -f pr="$pr" && echo "revisora lanzada sobre #$pr"; else echo "sin PR que revisar"; fi
