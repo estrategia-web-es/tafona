@@ -24,6 +24,12 @@ tacha y se dice qué la sustituye.
 | Tafona será **pública** y vivirá en `estrategia-web-es`, como motor para otras organizaciones | Copiarla por organización repite los arreglos N veces | pendiente: PENDIENTES.md §8 |
 | Copilot de GitHub como alternativa: **aparcado** | Probarlo con datos (la misma issue a los dos) cuando el ciclo funcione | — |
 
+## 4-12-2026 (propuesta de la #54, pendiente del OK de David)
+
+| Decisión | Por qué | Dónde se aplica |
+|---|---|---|
+| **Los flujos se copian a mano desde `propuestas/workflows/`**, al fusionar la PR, por quien la fusiona. No se da el permiso `workflows` a la app | Con ese permiso, una PR de Claude podría cambiar sus propias reglas | [propuestas/README.md](../propuestas/README.md) |
+
 ## 27-11-2026 (David)
 
 | Decisión | Por qué | Dónde se aplica |
