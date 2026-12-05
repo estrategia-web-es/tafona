@@ -76,6 +76,8 @@ Contestar en la issue **es** la decisión: el proceso la retoma solo.
   hijo; lo ejecuta el plugin.
 - [docs/alta-de-proyecto.md](docs/alta-de-proyecto.md) — cómo entra un repo
   en Tafona, con sus trampas.
+- [propuestas/README.md](propuestas/README.md) — una PR con ficheros en
+  `propuestas/workflows/`: quien la fusiona copia el flujo después.
 
 ## Qué hay aquí
 
