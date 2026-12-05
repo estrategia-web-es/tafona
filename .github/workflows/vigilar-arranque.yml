@@ -73,7 +73,7 @@ jobs:
           echo "csv=${todos// /,}" >> "$GITHUB_OUTPUT"
           echo "Repos: $todos"
 
-      - name: Token de lectura (Actions: read en los repos)
+      - name: "Token de lectura (Actions: read en los repos)"
         id: lectura
         uses: actions/create-github-app-token@v2
         with:
@@ -83,7 +83,7 @@ jobs:
           repositories: ${{ steps.lista.outputs.csv }}
           permission-actions: read
 
-      - name: Token de escritura (Issues: write solo en tafona)
+      - name: "Token de escritura (Issues: write solo en tafona)"
         id: escritura
         uses: actions/create-github-app-token@v2
         with:
