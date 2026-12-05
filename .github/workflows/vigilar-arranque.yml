@@ -1,0 +1,182 @@
+# TAFONA · vigilar el arranque — cada día mira la última ejecución TERMINADA de
+# tafona.yml en cada repo de Tafona y, si acabó en startup_failure, abre una
+# issue aquí («Tafona no arranca en <repo>»). Un startup_failure no comenta en
+# ningún sitio: en auditoria-tool (#49) ninguna PR se revisó durante dos días
+# y nadie se enteró. Sin Claude: no gasta nada.
+#
+# DESTINO: .github/workflows/vigilar-arranque.yml (está en propuestas/ porque
+# la app de GitHub de Claude no puede escribir en .github/workflows: una
+# persona lo mueve con `git mv`).
+#
+# QUÉ HACE POR REPO
+#   - Lista de repos: se LEE de TODOS en herramientas/secretos-app.sh (no hay
+#     copia que mantener). Si no la encuentra, el job falla.
+#   - Ignora las ejecuciones en curso (status=completed). Si el repo no tiene
+#     ninguna, lo dice y sigue: no es un fallo.
+#   - startup_failure y no hay issue abierta: la abre. Si ya hay una abierta:
+#     comenta (una vez por ejecución fallida, sin repetirse cada día).
+#   - Ya no es startup_failure y hay una issue abierta: comenta que se ha
+#     recuperado y NO la cierra (la cierra quien verifica).
+#   - Si no puede leer un repo (o escribir la issue), sigue con los demás y al
+#     final el job sale EN ROJO.
+#
+# PERMISOS DEL TOKEN (App de Tafona: TAFONA_APP_ID y TAFONA_APP_KEY)
+#   - Lectura: permission-actions: read en los repos de la lista y nada más.
+#   - Escritura: permission-issues: write SOLO en tafona (repositories: tafona).
+#   El GITHUB_TOKEN del flujo solo tiene contents: read (para leer el script).
+#
+# CÓMO SE SIMULA EL CAMINO ROJO SIN ROMPER UN REPO DE VERDAD
+#   Actions → «Tafona · vigilar el arranque» → Run workflow, con `simular`:
+#     <repo>:startup_failure   finge que ese repo no arranca (issue / comentario)
+#     <repo>:success           finge que se ha recuperado (comentario, sin cerrar)
+#     <repo>:ilegible          finge que no se pudo leer (el job acaba en rojo)
+#   `seco` (por defecto, sí, en lanzamiento manual) solo escribe en el log lo
+#   que haría, sin tocar issues. Para ver la issue de verdad, `seco` en false;
+#   luego ciérrala a mano. La ejecución programada nunca simula ni es en seco.
+name: Tafona · vigilar el arranque
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Simulacro: <repo>:startup_failure | <repo>:success | <repo>:ilegible (vacío = real)"
+        required: false
+        default: ""
+      seco:
+        description: "Solo mostrar en el log lo que haría, sin escribir issues"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ORG: estrategia-web-es
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lista de repos (TODOS de secretos-app.sh)
+        id: lista
+        run: |
+          todos=$(sed -n 's/^TODOS="\(.*\)"$/\1/p' herramientas/secretos-app.sh | head -n1)
+          if [ -z "$todos" ]; then
+            echo "::error::no encuentro TODOS=\"…\" en herramientas/secretos-app.sh"
+            exit 1
+          fi
+          echo "repos=$todos" >> "$GITHUB_OUTPUT"
+          echo "csv=${todos// /,}" >> "$GITHUB_OUTPUT"
+          echo "Repos: $todos"
+
+      - name: Token de lectura (Actions: read en los repos)
+        id: lectura
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+          repositories: ${{ steps.lista.outputs.csv }}
+          permission-actions: read
+
+      - name: Token de escritura (Issues: write solo en tafona)
+        id: escritura
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.TAFONA_APP_ID }}
+          private-key: ${{ secrets.TAFONA_APP_KEY }}
+          owner: estrategia-web-es
+          repositories: tafona
+          permission-issues: write
+
+      - name: Última ejecución terminada de tafona.yml en cada repo
+        env:
+          TOKEN_LECTURA: ${{ steps.lectura.outputs.token }}
+          TOKEN_ESCRITURA: ${{ steps.escritura.outputs.token }}
+          REPOS: ${{ steps.lista.outputs.repos }}
+          AQUI: ${{ github.repository }}
+          SIMULAR: ${{ github.event_name == 'workflow_dispatch' && inputs.simular || '' }}
+          SECO: ${{ github.event_name == 'workflow_dispatch' && inputs.seco || 'false' }}
+        run: |
+          fallo=0
+
+          # Escribe en tafona con el token de escritura; en seco solo lo cuenta.
+          escribir() {
+            if [ "$SECO" = true ]; then echo "  [seco] gh $*"; return 0; fi
+            GH_TOKEN="$TOKEN_ESCRITURA" gh "$@"
+          }
+          leer_aqui() { GH_TOKEN="$TOKEN_ESCRITURA" gh "$@"; }
+
+          for r in $REPOS; do
+            sim=""
+            case "$SIMULAR" in "$r":*) sim="${SIMULAR#*:}"; echo "$r: SIMULACRO ($sim)";; esac
+
+            # La ruta, no el nombre: un startup_failure no tiene nombre de flujo.
+            # status=completed: se ignoran las ejecuciones en curso.
+            if [ "$sim" = ilegible ]; then
+              out="error simulado: no se pudo leer"; ok=1
+            else
+              out=$(GH_TOKEN="$TOKEN_LECTURA" gh api "repos/$ORG/$r/actions/runs?status=completed&per_page=50" \
+                --jq '[.workflow_runs[] | select(.path | startswith(".github/workflows/tafona.yml"))][0] // empty | [.conclusion, .html_url, .head_branch, .created_at] | @tsv' 2>&1) && ok=0 || ok=1
+            fi
+            if [ "$ok" != 0 ]; then
+              echo "::error::$r: no se pudo leer sus ejecuciones: $out"
+              fallo=1; continue
+            fi
+            if [ -z "$out" ] && [ -z "$sim" ]; then
+              echo "$r: sin ejecuciones terminadas de tafona.yml (no es un fallo)"; continue
+            fi
+            if [ -n "$sim" ]; then
+              estado="$sim"; url="https://github.com/$ORG/$r/actions (simulacro)"; rama=main; cuando=ahora
+            else
+              IFS=$'\t' read -r estado url rama cuando <<<"$out"
+            fi
+            echo "$r: $estado ($cuando)"
+
+            titulo="Tafona no arranca en $r"
+            num=$(leer_aqui issue list -R "$AQUI" --label tafona --state open \
+                    --search "\"$titulo\" in:title" --json number,title \
+                    --jq "[.[] | select(.title==\"$titulo\")][0].number // empty") || { echo "::error::no se pudo buscar la issue de $r"; fallo=1; continue; }
+
+            if [ "$estado" != startup_failure ]; then
+              # Recuperado: comentar (una vez) y NO cerrar.
+              [ -n "$num" ] || continue
+              ultimo=$(leer_aqui issue view "$num" -R "$AQUI" --json comments --jq '.comments[-1].body // ""') || { fallo=1; continue; }
+              case "$ultimo" in *"<!-- tafona-recuperado -->"*) echo "$r: recuperación ya comentada en #$num"; continue;; esac
+              {
+                echo "<!-- tafona-recuperado -->"
+                echo "**Recuperado.** La última ejecución terminada de \`tafona.yml\` en **$ORG/$r** acabó en \`$estado\` ($cuando): $url"
+                echo
+                echo "No cierro la issue: la cierra quien verifica."
+              } > comentario.md
+              escribir issue comment "$num" -R "$AQUI" --body-file comentario.md || fallo=1
+              continue
+            fi
+
+            # startup_failure
+            {
+              echo "La última ejecución terminada de \`.github/workflows/tafona.yml\` en **$ORG/$r** acabó en \`startup_failure\` ($cuando, rama \`$rama\`): $url"
+              echo
+              echo "Mientras siga así, ni las issues ni las PR de ese repo se atienden, y no avisa en ningún sitio."
+              echo
+              echo "Causa habitual (#49): un flujo reutilizable de Tafona pidió un permiso nuevo y el \`tafona.yml\` del repo no lo da en el job que lo llama. Compara los \`permissions\` de cada job con \`plantilla/tafona.yml\`."
+              echo
+              echo "Cómo se verifica: una ejecución nueva de tafona.yml en $r que no sea startup_failure."
+            } > cuerpo.md
+
+            if [ -n "$num" ]; then
+              # Ya hay issue abierta: comentar solo si esta ejecución no consta.
+              previo=$(leer_aqui issue view "$num" -R "$AQUI" --json body,comments --jq '[.body, (.comments[].body)] | join("\n")') || { fallo=1; continue; }
+              case "$previo" in *"$url"*) echo "$r: #$num ya recoge esta ejecución"; continue;; esac
+              escribir issue comment "$num" -R "$AQUI" --body-file cuerpo.md || fallo=1
+            else
+              escribir label create tafona -R "$AQUI" --color 5319e7 --description "Tafona: fallo del proceso" --force >/dev/null || true
+              escribir issue create -R "$AQUI" --label tafona --title "$titulo" --body-file cuerpo.md || fallo=1
+            fi
+          done
+
+          [ "$fallo" = 0 ] || { echo "::error::alguna comprobación no se pudo hacer: ver los errores de arriba"; exit 1; }
