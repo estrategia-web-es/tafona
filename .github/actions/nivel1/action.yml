@@ -1,7 +1,8 @@
 # TAFONA · nivel1 — runs a project's level-1 tests (Armazón, row 7: every
 # commit passes them, and so does a release before it is published).
 #
-# What counts as a test: tests/*.test.(mjs|js|cjs) and test/*.test.(mjs|js|cjs)
+# What counts as a test: tests/*.test.(mjs|js|cjs) and test/*.test.(mjs|js|cjs),
+# and the same under modules/*/tests/ and modules/*/test/ (plugin modules)
 # whose FIRST line starts with «// NIVEL: 1». It DISCOVERS, it does not list.
 # Other levels are ignored; «// NIVEL: BANCO DE TRABAJO» files are not tests.
 # A test file with no «// NIVEL:» on its first line FAILS the step and is
@@ -24,6 +25,10 @@
 #     it is green with files = 0, and that zero is data we want to see.
 #     The step fails on red or on unlevelled tests.
 #
+# PHP 8.3 with the zip extension is installed on the runner: the plugin's
+# deploy-module tests FAIL (not skip) when there is no `php`. Trap: this step
+# runs in the job with the PR's code; it must never receive a secret.
+#
 # How to maintain: the logic is in nivel1.sh next to this file. Level 2 and
 # the browser are phase 2 (they need a WordPress up) and do not belong here.
 name: Tafona · nivel 1
@@ -39,6 +44,11 @@ runs:
   steps:
     - uses: actions/setup-node@v4
       with: { node-version: 22 }
+    - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+      with:
+        php-version: '8.3'
+        extensions: zip
+        tools: none
     - name: npm ci (si hay package-lock.json)
       shell: bash
       working-directory: ${{ inputs.path }}

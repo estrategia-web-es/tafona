@@ -11,7 +11,10 @@ touch "$MEDIDAS"
 
 shopt -s nullglob
 unlevelled=(); level1=(); browser=()
-for f in tests/*.test.mjs tests/*.test.js tests/*.test.cjs test/*.test.mjs test/*.test.js test/*.test.cjs; do
+# Also the modules' own tests (plugin: modules/<name>/tests/), same rules.
+for f in tests/*.test.mjs tests/*.test.js tests/*.test.cjs test/*.test.mjs test/*.test.js test/*.test.cjs \
+         modules/*/tests/*.test.mjs modules/*/tests/*.test.js modules/*/tests/*.test.cjs \
+         modules/*/test/*.test.mjs modules/*/test/*.test.js modules/*/test/*.test.cjs; do
   first=$(head -n1 "$f" | tr -d '\r' | sed 's/^\xEF\xBB\xBF//')
   # Browser checks (Armazón: tests/navegador-<name>.test.mjs) are level 1
   # because they only READ, but they read what a browser run saved before:
