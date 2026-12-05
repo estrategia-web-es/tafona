@@ -286,12 +286,30 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           N: ${{ github.event.issue.number }}
           ES_PR: ${{ github.event.issue.pull_request != null }}
+          TAREA: ${{ steps.toca.outputs.tarea }}
           # The repo's own main branch: not every project calls it «main»
           # (lavanderia-mallorca is «master»; first test, 29-11-2026).
           RAMA: ${{ github.event.repository.default_branch }}
         run: |
           if [ "$ES_PR" = true ]; then pr=$N
-          else pr=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --search "#$N in:body" --json number -q '.[0].number'); fi
+          else
+            # No search: its index lags behind a new PR and it ignores the «#»
+            # (tafona#51: the reviewer ran on #53 instead of #54). We list the
+            # open PRs and keep the one whose body has «Refs #N» as a whole word.
+            prs=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --limit 200 --json number,body \
+              | jq -r --arg re "Refs #${N}\\b" '.[] | select((.body // "") | test($re)) | .number')
+            cuantas=$(printf '%s' "$prs" | grep -c . || true)
+            if [ "$cuantas" -eq 1 ]; then pr=$prs
+            else
+              if [ "$cuantas" -eq 0 ]; then aviso="La revisora NO se ha lanzado: no hay ninguna PR abierta con «Refs #$N»."
+              else aviso="La revisora NO se ha lanzado: hay $cuantas PR abiertas con «Refs #$N» ($(printf '%s' "$prs" | sed 's/^/#/' | paste -sd, -)). Lánzala a mano sobre la correcta."; fi
+              echo "::warning::$aviso"
+              # Only when the job should have opened or updated a PR (arreglar,
+              # retomar). A «comentario» that opens none is not a failure: a
+              # comment in every answer-only issue would be noise (David, 4-12-2026).
+              if [ "$TAREA" != comentario ]; then gh issue comment "$N" -R "$GITHUB_REPOSITORY" --body "$aviso" || true; fi
+            fi
+          fi
           if [ -n "$pr" ]; then gh workflow run tafona.yml -R "$GITHUB_REPOSITORY" --ref "$RAMA" -f pr="$pr" && echo "revisora lanzada sobre #$pr"; else echo "sin PR que revisar"; fi
 
       # Last: the figures of this job to Tafona's panel. Never fails the job.
