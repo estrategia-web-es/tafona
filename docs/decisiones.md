@@ -24,6 +24,12 @@ tacha y se dice qué la sustituye.
 | Tafona será **pública** y vivirá en `estrategia-web-es`, como motor para otras organizaciones | Copiarla por organización repite los arreglos N veces | pendiente: PENDIENTES.md §8 |
 | Copilot de GitHub como alternativa: **aparcado** | Probarlo con datos (la misma issue a los dos) cuando el ciclo funcione | — |
 
+## 4-12-2026 (David, #54)
+
+| Decisión | Por qué | Dónde se aplica |
+|---|---|---|
+| **Copiar `propuestas/workflows/` a `.github/workflows/` es un paso fijo**: lo hace quien fusiona la PR original, justo después, en una PR propia (`Refs` a la original) que se fusiona sin pasar por la revisora; se comprueba con `diff` vacío. **No abre incidencia.** No se da el permiso `workflows` a la app | Con ese permiso, la IA podría cambiar sus propias reglas. Sin la copia, el cambio está fusionado pero no hace nada (#48 → #55) | [propuestas/README.md](../propuestas/README.md) |
+
 ## 27-11-2026 (David)
 
 | Decisión | Por qué | Dónde se aplica |
