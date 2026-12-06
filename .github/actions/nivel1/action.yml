@@ -8,8 +8,8 @@
 # A test file with no «// NIVEL:» on its first line FAILS the step and is
 # named: a test that does not run looks like it covers something.
 # Each file runs alone, `node <file>` from the project root.
-# Boundary case, by NAME: tests/navegador-*.test.mjs (the Armazón's browser
-# checks) are level 1 but read what a browser run saved; on a fresh runner
+# Boundary case, by NAME: browser-*.test.mjs, in tests/ or modules/*/tests/
+# (the browser checks; the prefix is defined here, in English) are level 1 but read what a browser run saved; on a fresh runner
 # there is none. They are listed as «pendientes de navegador», not run,
 # until phase 2 runs the browser first (lavanderia-mallorca, 1-12-2026).
 #
