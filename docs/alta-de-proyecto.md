@@ -77,6 +77,14 @@ no pudo ejecutar `node tools/juntar-css.mjs`, editó a mano el CSS generado y
 la prueba falló. **Quién lo mantiene:** quien añada un paso generado al
 proyecto, lo añade a `build` en el mismo commit.
 
+### Herramientas del repo
+
+`--allowedTools` incluye también `node tools/` (p. ej. `node tools/i18n.mjs`
+del plugin para regenerar traducciones): sirve para las herramientas del propio
+repo. Traer `main` a la rama no va aquí: lo resuelve `.tafona/traer-rama.sh`
+(#69), a propósito sin `git fetch` ni `git merge` abiertos y sin fijar
+`origin/main` (hay repos en `master`).
+
 ## 5. La prueba
 
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
