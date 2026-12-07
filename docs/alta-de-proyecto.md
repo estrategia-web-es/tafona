@@ -62,6 +62,29 @@ no instala nada en el servidor. Una por web.
    `<tema>.ant` y una línea en `~/registro-aplicar.log`.
 7. **Revocar:** borrar la línea de `authorized_keys2`.
 
+## 4 ter. Construir: `npm run build` (solo si hay algo generado)
+
+Tafona solo ejecuta órdenes de una lista fija (`--allowedTools` de
+`trabajar.yml`). Para construir, **solo `npm run build`**: así cada proyecto
+dice cómo se regenera lo generado sin que la lista crezca con las rutas de
+cada repo. Si el proyecto tiene ficheros generados (hojas de CSS juntadas,
+bundles), lleva un `package.json` con un script `build` que los regenera, sin
+bajar nada de Internet. Si no tiene nada generado, no hace falta. Las pruebas
+van aparte, por nivel 1 (5 bis).
+
+**La trampa (29-11-2026, en la web de Estrategia Web):** sin `build`, Tafona
+no pudo ejecutar `node tools/juntar-css.mjs`, editó a mano el CSS generado y
+la prueba falló. **Quién lo mantiene:** quien añada un paso generado al
+proyecto, lo añade a `build` en el mismo commit.
+
+### Herramientas del repo
+
+`--allowedTools` incluye también `node tools/` (p. ej. `node tools/i18n.mjs`
+del plugin para regenerar traducciones): sirve para las herramientas del propio
+repo. Traer `main` a la rama no va aquí: lo resuelve `.tafona/traer-rama.sh`
+(#69), a propósito sin `git fetch` ni `git merge` abiertos y sin fijar
+`origin/main` (hay repos en `master`).
+
 ## 5. La prueba
 
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
