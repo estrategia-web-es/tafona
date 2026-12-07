@@ -77,6 +77,15 @@ no pudo ejecutar `node tools/juntar-css.mjs`, editó a mano el CSS generado y
 la prueba falló. **Quién lo mantiene:** quien añada un paso generado al
 proyecto, lo añade a `build` en el mismo commit.
 
+### Traer `main` a la rama y herramientas del repo
+
+`--allowedTools` incluye también `git fetch origin`, `git merge origin/main` y
+`node tools/` (p. ej. `node tools/i18n.mjs` para regenerar traducciones). Así
+Tafona puede poner una rama al día con `main` y resolver conflictos: la rama
+se publica ya fusionada, **sin `rebase` ni `push --force`**, sin reescribir la
+historia. Motivo: plugin#39 tenía conflictos con una PR ya fusionada y las
+traducciones no se podían regenerar (estrategia-web-wp-plugin#46).
+
 ## 5. La prueba
 
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
