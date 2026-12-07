@@ -16,12 +16,12 @@ for f in tests/*.test.mjs tests/*.test.js tests/*.test.cjs test/*.test.mjs test/
          modules/*/tests/*.test.mjs modules/*/tests/*.test.js modules/*/tests/*.test.cjs \
          modules/*/test/*.test.mjs modules/*/test/*.test.js modules/*/test/*.test.cjs; do
   first=$(head -n1 "$f" | tr -d '\r' | sed 's/^\xEF\xBB\xBF//')
-  # Browser checks (Armazón: tests/navegador-<name>.test.mjs) are level 1
+  # Browser checks (Armazón: browser-<name>.test.mjs, in tests/ or modules/*/tests/) are level 1
   # because they only READ, but they read what a browser run saved before:
   # on a fresh runner there is none, and they would always be red (measured
   # 1-12-2026 on lavanderia-mallorca: 9 of 25). Counted apart until phase 2
   # runs the browser first. Matched by NAME, the Armazón's convention.
-  if [[ "$(basename "$f")" == navegador-* ]]; then browser+=("$f")
+  if [[ "$(basename "$f")" == browser-* ]]; then browser+=("$f")
   elif [[ "$first" =~ ^//[[:space:]]*NIVEL:[[:space:]]*1([^0-9]|$) ]]; then level1+=("$f")
   elif [[ "$first" =~ ^//[[:space:]]*NIVEL: ]]; then :   # another level or BANCO DE TRABAJO: not ours
   else unlevelled+=("$f"); fi
