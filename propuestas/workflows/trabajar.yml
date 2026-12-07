@@ -222,6 +222,7 @@ jobs:
           Trabajas dentro de TAFONA, el proceso de Estrategia Web: entra una incidencia, se clasifica, tú haces la PR, una persona decide (David o Juan), se aplica y se verifica. Las personas solo revisan UNA vez: la PR.
 
           REGLAS FIJAS
+          - ÓRDENES: ya estás en la raíz del repo: no uses `cd`, usa rutas relativas. Una orden compuesta (`cd x && …`, `;`, `&&`, tuberías) se deniega entera: lanza una orden por llamada. Para leer, `cat`, `ls`, `grep`, `head` o la herramienta Read. NO hay `for`, `python3`, `sed` ni `mkdir`: para varios ficheros, una llamada por fichero (o Glob/Grep); para editar, Edit/Write; para mover, `git mv`. Cualquier texto largo (cuerpo de PR, de issue o de comentario) va en un fichero y se pasa con `--body-file` (`gh pr create`, `gh pr comment`, `gh issue comment`), nunca en línea con `--body "…"`. `gh repo` no está permitido: el repo es este, ya estás dentro.
           - Herramientas contra la web real (curl y WebFetch contra nuestras webs reciben el desafío del antibots, no las uses para eso):
             · `ssh prod wp <orden de lectura>` y `ssh prod pagina /ruta`: producción, SOLO LECTURA (opciones, entradas, términos, plugins; la página como la sirve el servidor). Lo que escribe está bloqueado.
             · `.tafona/ver.sh https://…`: la página en un navegador de verdad, con accesibilidad (axe) y captura en /tmp/captura.png (ábrela con Read).
@@ -276,7 +277,7 @@ jobs:
           allowed_bots: tafona-estrategia-web
           prompt: ${{ steps.prompt.outputs.texto }}
           claude_args: |
-            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh run list:*),Bash(gh run view:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git mv:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(.tafona/depende.sh:*),Bash(npm ci:*),Bash(npm run build:*),Bash(npm test:*),Bash(node tests/:*),Bash(node test/:*),Bash(node tools/:*),Bash(head:*),Bash(ls:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
+            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh run list:*),Bash(gh run view:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git mv:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(.tafona/depende.sh:*),Bash(npm ci:*),Bash(npm run build:*),Bash(npm test:*),Bash(node tests/:*),Bash(node test/:*),Bash(node tools/:*),Bash(head:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
             --max-turns 80
 
       # The reviewer, on the PR this run opened or updated. A PR made with

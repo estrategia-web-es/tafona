@@ -85,6 +85,32 @@ repo. Traer `main` a la rama no va aquí: lo resuelve `.tafona/traer-rama.sh`
 (#69), a propósito sin `git fetch` ni `git merge` abiertos y sin fijar
 `origin/main` (hay repos en `master`).
 
+### Permisos denegados (#76)
+
+Datos del panel (188 trabajos, 30-11 a 7-12-2026): el 78 % (146) chocó al
+menos una vez con un permiso denegado, 449 denegaciones. Las más frecuentes:
+`cd` (142, en 85 trabajos), `cat` (47), `Write` (39), `gh repo` (29), `for`
+(21), `python3` (19), `gh issue` (18), `gh pr` (17), `git fetch` (12), `mkdir`,
+`sed` (9), `grep` (7). Qué se hace:
+
+- **`cd`**: las instrucciones de `trabajar.yml` y `revisar.yml` dicen que ya se
+  está en la raíz, que se usan rutas relativas y que una orden compuesta
+  (`cd x && …`, `;`, `&&`, tuberías) se deniega entera: una orden por llamada.
+- **Lectura**: se permiten `cat`, `ls`, `grep` y `head` (solo leen) en los dos
+  flujos.
+- **Texto largo**: va en un fichero y se pasa con `--body-file`, nunca en línea.
+  La revisora puede escribir (solo) en `/tmp` con `Write(/tmp/**)` para su
+  veredicto.
+- **No se abren** `for`, `python3`, `sed`, `mkdir`: son vías de escribir o
+  ejecutar sin control. Las instrucciones dicen qué usar en su lugar
+  (Read/Glob/Grep, Edit/Write, `git mv`, una llamada por fichero).
+- **`gh repo`**: no se permite; las instrucciones dicen que el repo es el
+  actual. Si el panel (`raw.claude.permission_denials`) muestra que lo pedido
+  era una lectura legítima (`gh repo view`), se añade entonces.
+
+**Cómo se mide:** tras fusionar, el % de trabajos con denegación en el panel de
+la semana siguiente frente a este 78 % de partida.
+
 ## 5. La prueba
 
 Una issue pequeña y real, la etiqueta `claude`, y mirar que salga la PR, el
