@@ -115,6 +115,13 @@ menos una vez con un permiso denegado, 449 denegaciones. Las más frecuentes:
   y `Bash(node tools/*)` en `trabajar.yml` (en `revisar.yml` no aparecen).
   Hipótesis con un caso real (trabajo de la issue 36 del plugin, 7-12-2026,
   21:10, tras fusionar #74); no probada aislada.
+- **Código del repo en una PR de Claude** (tafona#80): la acción deniega esas
+  órdenes si el autor de la PR no tiene acceso de escritura confirmado, y las
+  PR de Claude las abre un bot. `trabajar.yml` pone `restrict_untrusted_prs`
+  a `false` SOLO si el autor está en `autores_propios` (`github-actions[bot]`,
+  la App de Tafona); cualquier otro autor sigue restringido, porque el plugin es
+  público y una PR de fuera no debe ejecutar su código con nuestros secretos.
+  `revisar.yml` no lo necesita: no ejecuta código de la PR.
 
 **Cómo se mide:** tras fusionar, el % de trabajos con denegación en el panel de
 la semana siguiente frente a este 78 % de partida.
