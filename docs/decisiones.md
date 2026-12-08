@@ -17,6 +17,7 @@ tacha y se dice qué la sustituye.
 | **Un fallo se convierte en issue**, sin `claude` | «Estaría bien que ante un fallo hubiera creado la issue y después solo es asignársela» | reglas de `trabajar.yml` y `revisar.yml` |
 | La revisora en **modo sombra**: veredicto, no aprueba ni fusiona | Primero datos: comparar su veredicto con lo que decide David | `revisar.yml` |
 | Quién decide: **David** datos de cliente, textos al público, lo legal, lo que cuesta; **Juan** lo técnico del plugin y del tema; si no está claro, los dos | — | `revisar.yml` |
+| **`gettext` solo donde hay i18n:** el trabajo lo instala únicamente si el repo tiene `tools/i18n.mjs` | La máquina no trae `xgettext` y `node tools/i18n.mjs` del plugin fallaba con `spawnSync xgettext ENOENT`; en los demás repos serían segundos perdidos | `trabajar.yml` (#83) |
 | El tablero, con **piezas de GitHub**: flujos integrados del proyecto y `actions/add-to-project` | «Tendríamos que buscar algo que ya estuviera implementado» (la sincronización casera de cada 2 h se apagó) | `trabajar.yml`, `revisar.yml`, reglas del tablero |
 | **Fusionar acumula; la release publica**, en todos los proyectos | Un PR no tiene que desplegar | pendiente: [publicar.md](publicar.md) |
 | Desplegar una web es **copiar su tema hijo**; el contenido va como **migraciones** dentro del tema hijo, y las ejecuta el **plugin** | Un commit: si es contenido, una migración; si es código, código | pendiente: [migraciones.md](migraciones.md), tafona#2, plugin#18 |
