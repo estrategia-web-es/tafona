@@ -152,6 +152,7 @@ jobs:
             - php -l de cada PHP tocado en pr/; bash -n de cada script.
             - Si trae un script de WordPress: copia previa, --seco, cómo se deshace, el valor por la entrada estándar en `wp option patch` (printf '%s' "$v" | wp option patch …) y ICL_STRING_TRANSLATION_COMPLETE (no ICL_TL_COMPLETE). NO lo ejecutes: lee tú con `ssh prod wp …` los valores que su --seco imprimiría y di si coinciden con lo que la PR da por supuesto.
             - Contra la web real: `ssh prod wp <lectura>`, `ssh prod pagina /ruta` (solo lectura). curl contra nuestras webs recibe el antibots.
+            - MIGRACIONES: si la PR añade o cambia migraciones (`theme/migraciones/` o donde las tenga el proyecto), comprueba que cada método y clase del plugin que usan (`$this->…`, clases `Estrategia_…`) EXISTE en la versión del plugin instalada en producción, no solo en `main`. Lee esa versión con `ssh prod wp plugin get <plugin> --field=version` (plugin: estrategia-web-wp-plugin, o el nombre que muestre `ssh prod wp plugin list`). Mira la clase base de esa versión con WebFetch en https://raw.githubusercontent.com/estrategia-web-es/estrategia-web-wp-plugin/v<versión>/modules/migraciones/includes/class-migracion.php (la etiqueta puede llevar o no «v»; si falla, prueba la otra) y busca en ella cada método usado. Si alguno no existe ahí pero sí en `main`, el veredicto es FALLA (la PR NO puede salir como RUTINA): di qué función falta y desde qué PR del plugin entró (`git log`/blame no está: usa WebFetch de https://github.com/estrategia-web-es/estrategia-web-wp-plugin/pulls?q=<función> o la búsqueda de la API). Cuántos métodos comprobaste y contra qué versión, dilo siempre. Caso: estrategiaweb-es#28 usó `exigir()` (plugin#59, no publicado; producción tenía 2.28.1) y la release falló. Si no puedes leer la versión de producción, dilo: no lo des por bueno.
             - Lo que no puedas comprobar, DILO.
             - Las PRUEBAS DE NIVEL 1: lee .tafona/nivel1.md con Read (las corrió el trabajo «pruebas» sobre la PR, en otra máquina; si dice que no hay resultado, dilo: eso no es un verde). Si el nivel 1 está en rojo o hay pruebas sin nivel declarado, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no tiene pruebas de nivel 1, menciónalo en una línea, sin bloquear.
 
@@ -177,7 +178,7 @@ jobs:
 
             MODO SOMBRA (desde el 26-11-2026): no apruebas ni fusionas nada.
           claude_args: |
-            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh issue view:*),Bash(php -l:*),Bash(bash -n:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(cat:*),Bash(ls:*),Bash(grep:*),Bash(head:*),WebSearch"
+            --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh issue view:*),Bash(php -l:*),Bash(bash -n:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(cat:*),Bash(ls:*),Bash(grep:*),Bash(head:*),WebSearch,WebFetch"
             --max-turns 40
 
       # The PR is the card while it waits for a person: on the board with
