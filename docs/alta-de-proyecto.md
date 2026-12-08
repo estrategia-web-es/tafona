@@ -98,9 +98,11 @@ menos una vez con un permiso denegado, 449 denegaciones. Las más frecuentes:
   (`cd x && …`, `;`, `&&`, tuberías) se deniega entera: una orden por llamada.
 - **Lectura**: se permiten `cat`, `ls`, `grep` y `head` (solo leen) en los dos
   flujos.
-- **Texto largo**: va en un fichero y se pasa con `--body-file`, nunca en línea.
-  La revisora puede escribir (solo) en `/tmp` con `Write(/tmp/**)` para su
-  veredicto.
+- **Texto largo**: en `trabajar.yml` va en un fichero y se pasa con
+  `--body-file`. La revisora NO tiene `Write(/tmp/**)` (decisión de David,
+  8-12-2026: sin comprobar que la acción respete la ruta, podría escribir en
+  cualquier sitio) y publica el veredicto con `--body`. Si hace falta, otra
+  issue con la prueba hecha.
 - **No se abren** `for`, `python3`, `sed`, `mkdir`: son vías de escribir o
   ejecutar sin control. Las instrucciones dicen qué usar en su lugar
   (Read/Glob/Grep, Edit/Write, `git mv`, una llamada por fichero).
