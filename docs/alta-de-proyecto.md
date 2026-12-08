@@ -107,6 +107,12 @@ menos una vez con un permiso denegado, 449 denegaciones. Las más frecuentes:
 - **`gh repo`**: no se permite; las instrucciones dicen que el repo es el
   actual. Si el panel (`raw.claude.permission_denials`) muestra que lo pedido
   era una lectura legítima (`gh repo view`), se añade entonces.
+- **`node tests/…`, `node test/…`, `node tools/…`**: con `:*` el prefijo tiene
+  que acabar en palabra completa, así que `Bash(node tools/:*)` no deja pasar
+  `node tools/i18n.mjs`. Se cambian por `Bash(node tests/*)`, `Bash(node test/*)`
+  y `Bash(node tools/*)` en `trabajar.yml` (en `revisar.yml` no aparecen).
+  Hipótesis con un caso real (trabajo de la issue 36 del plugin, 7-12-2026,
+  21:10, tras fusionar #74); no probada aislada.
 
 **Cómo se mide:** tras fusionar, el % de trabajos con denegación en el panel de
 la semana siguiente frente a este 78 % de partida.
