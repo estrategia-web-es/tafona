@@ -18,6 +18,11 @@
 #   - Everything Claude needs travels INSIDE this file (instructions, the page
 #     viewer): Tafona is private, and a project's token cannot read its files.
 #   - Who decides: input «deciden» (GitHub logins). Today David and Juan.
+#   - Running code on a PR: the action denies `node tests/…` and the like on a PR
+#     whose author is not confirmed to have write access; Claude's PRs are made
+#     by a bot, so it is relaxed (restrict_untrusted_prs=false) ONLY for the
+#     bots in «autores_propios». Any other author stays restricted: the plugin
+#     is public and a PR from outside must not run code with our secrets.
 #   - A new stage or rule: here, once; every project gets it on its next run.
 #   - The trap: a label or comment made with GITHUB_TOKEN never starts a
 #     workflow, so a stage that must follow another runs in the same job, or
@@ -32,6 +37,9 @@ on:
       prod_user: { type: string, default: "" }
       web: { type: string, default: "", description: "https://… of the site" }
       deciden: { type: string, default: "dpereztomas SoporteEstrategiaWeb" }
+      # Logins (one per line) whose PRs may run their own code in this job:
+      # the bots that open Tafona's PRs. Anyone else stays restricted.
+      autores_propios: { type: string, default: "github-actions[bot]\ntafona-estrategia-web[bot]" }
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: { required: true }
       PROD_LECTURA_KEY: { required: false }
@@ -66,6 +74,12 @@ jobs:
           ETIQUETAS: ${{ join(github.event.issue.labels.*.name, ' ') }}
           DECIDEN: ${{ inputs.deciden }}
           N: ${{ github.event.issue.number }}
+          # The PR's author is not in the same field in every event: a comment
+          # on a PR (issue_comment) carries it in issue.user, and only when
+          # issue.pull_request exists; pull_request* events carry it in
+          # pull_request.user. An issue's author is NOT a PR author: empty.
+          PR_AUTOR: ${{ github.event.pull_request.user.login || (github.event.issue.pull_request && github.event.issue.user.login) || '' }}
+          PROPIOS: ${{ inputs.autores_propios }}
         run: |
           t=""
           # An issue that is just opened does NOTHING: work starts when someone
@@ -80,6 +94,13 @@ jobs:
           fi
           echo "tarea=$t" >> "$GITHUB_OUTPUT"
           echo "Qué toca en #$N: ${t:-nada}"
+          # Does the PR's author belong to us? Only then may the job run the
+          # PR's code (see «restrict_untrusted_prs» below). Not a PR: «true»
+          # changes nothing, the action only restricts PRs.
+          restringir=true
+          if [ -n "$PR_AUTOR" ] && grep -Fxq -- "$PR_AUTOR" <<< "$PROPIOS"; then restringir=false; fi
+          echo "restringir=$restringir" >> "$GITHUB_OUTPUT"
+          echo "Autor de la PR: ${PR_AUTOR:-—} · restrict_untrusted_prs=$restringir"
 
       # Tafona's token (29-11-2026): the GitHub App «tafona-estrategia-web»
       # makes one that lasts an hour, on every run; nothing to rotate. Its key
@@ -276,6 +297,13 @@ jobs:
           # The «publicado» label is put by the GitHub App (publicado.yml).
           allowed_bots: tafona-estrategia-web
           prompt: ${{ steps.prompt.outputs.texto }}
+          # By default the action DENIES every command that runs code from the
+          # checkout (node tests/…, node tools/i18n.mjs) on a PR whose author is
+          # not confirmed to have write access, and the author of Claude's PRs is
+          # a bot (#64, 8-12-2026). It is turned off ONLY when the author is one
+          # of ours (autores_propios); a PR from anyone else stays restricted, so
+          # outside code never runs with our secrets even if David launches the job.
+          restrict_untrusted_prs: ${{ steps.toca.outputs.restringir }}
           claude_args: |
             --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh run list:*),Bash(gh run view:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git mv:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(.tafona/depende.sh:*),Bash(npm ci:*),Bash(npm run build:*),Bash(npm test:*),Bash(node tests/*),Bash(node test/*),Bash(node tools/*),Bash(head:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
             --max-turns 80
