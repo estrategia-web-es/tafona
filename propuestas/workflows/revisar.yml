@@ -4,7 +4,26 @@
 # or by dispatch from «trabajar» (a PR Claude opened). It checks the PR,
 # classifies it with the criterion below (approved by David on 26-11-2026),
 # and when a person must decide: label «decide», ASSIGN it (David or Juan)
-# and ONE concrete question. SHADOW MODE: it never approves or merges.
+# and ONE concrete question. A RUTINA PR is merged by a deterministic step of
+# this flow (step «Fusionar las RUTINA»), never by Claude: see below.
+#
+# Auto-merge of RUTINA (since 20-12-2026, David's decision, #78; the shadow
+# mode of 26-11-2026 is over). Data: 106 PRs with a verdict in the 7 Tafona
+# repos (25-11 to 7-12-2026): 17 were RUTINA and all 17 merged with nobody
+# correcting them. DECIDE is never touched (26 of 53 Claude DECIDE PRs had to
+# be corrected). The step merges (`gh pr merge --merge`) only if ALL hold:
+# label «rutina» and not «decide»; the PR head is the one the review started
+# on; every other check is green; not a draft; no conflicts. If one fails it
+# does not merge and leaves a one-line comment saying which. A merged PR gets
+# the label «auto», to count them. Merging only accumulates on the main
+# branch: the release stays manual (David's OK).
+#   - Who watches: David (dpereztomas), counting PRs labelled «auto».
+#   - Back-out criterion: two weeks after this merged (3-1-2027), count the
+#     «auto» PRs that had to be fixed after merging (a fix, a revert, an issue
+#     that cites it). If MORE THAN ONE, go back to shadow mode: delete the
+#     merge step and put «MODO SOMBRA» back in the prompt.
+#   - The merge needs the GitHub App token with contents: write (like the
+#     other writing steps). Without the App secrets the step does not run.
 #
 # How to maintain:
 #   - The criterion lives in CRITERIO below, inside this file: Tafona is
@@ -90,6 +109,14 @@ jobs:
           private-key: ${{ secrets.TAFONA_APP_KEY }}
           owner: estrategia-web-es
 
+      # The commit this review is about. The merge step only merges this one:
+      # if the PR is pushed to meanwhile, the verdict no longer applies.
+      - name: Commit que se revisa
+        id: head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "sha=$(gh pr view ${{ inputs.pr }} -R "$GITHUB_REPOSITORY" --json headRefOid -q .headRefOid)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
 
@@ -136,6 +163,7 @@ jobs:
           gh label create rutina -R "$GITHUB_REPOSITORY" --color 0e8a16 --description "Tafona: sin nada que decidir" --force
           gh label create decide -R "$GITHUB_REPOSITORY" --color d93f0b --description "Tafona: decide una persona (la asignada)" --force
           gh label create tafona -R "$GITHUB_REPOSITORY" --color 5319e7 --description "Tafona: un fallo del proceso, no del proyecto" --force
+          gh label create auto -R "$GITHUB_REPOSITORY" --color 1d76db --description "Tafona: fusionada sola por la revisora (RUTINA)" --force
 
       - uses: anthropics/claude-code-action@v1
         id: claude
@@ -176,7 +204,7 @@ jobs:
 
             ÓRDENES: ya estás en la raíz del repo: no uses `cd`, usa rutas relativas (el código de la PR está en pr/). Una orden compuesta (`cd x && …`, `;`, `&&`, tuberías) se deniega entera: lanza una orden por llamada. Para leer, `cat`, `ls`, `grep`, `head`, Read o Grep. NO hay `for`, `python3`, `sed` ni `mkdir`. No escribes ficheros; el veredicto se publica con `gh pr comment ${{ inputs.pr }} --body "…"`. `gh repo` no está permitido.
 
-            MODO SOMBRA (desde el 26-11-2026): no apruebas ni fusionas nada.
+            Tú NO fusionas ni apruebas nada: si el veredicto es RUTINA, un paso posterior del flujo, determinista, comprueba las condiciones y fusiona. Por eso un RUTINA tuyo debe ser de verdad: ante la duda, DECIDE.
           claude_args: |
             --allowedTools "Read,Glob,Grep,Bash(gh pr view:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh issue view:*),Bash(php -l:*),Bash(bash -n:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ssh prod:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),Bash(cat:*),Bash(ls:*),Bash(grep:*),Bash(head:*),WebSearch,WebFetch"
             --max-turns 40
@@ -201,6 +229,43 @@ jobs:
           OP=$(jq -r '.fields[] | select(.name=="Status") | .options[] | select(.name=="Espera tu OK") | .id' <<< "$CAMPOS")
           gh project item-edit --id "$ITEM" --project-id "$P" --field-id "$F" --single-select-option-id "$OP" >/dev/null
           echo "PR #${{ inputs.pr }} en el tablero, en «Espera tu OK»"
+
+      # Auto-merge of RUTINA (#78). After the board step on purpose: the
+      # board's built-in «merged → Fusionado» must be the last to move the card.
+      # Deterministic: Claude has no part in it. Needs the App token (contents:
+      # write); with no App it does not run. It never fails the job: if
+      # something is missing it says so in one line and leaves the PR alone.
+      - name: Fusionar las RUTINA
+        if: ${{ !cancelled() && env.HAY_APP == 'true' && steps.claude.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ inputs.pr }}
+          HEAD0: ${{ steps.head.outputs.sha }}
+        run: |
+          nota() { echo "No se fusiona sola: $1"; gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "No se fusiona sola: $1" || true; exit 0; }
+          [ -n "$HEAD0" ] || nota "no se pudo leer el commit con el que empezó la revisión."
+          for i in 1 2 3 4 5; do
+            J=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json state,isDraft,mergeable,headRefOid,labels,statusCheckRollup)
+            [ "$(jq -r .mergeable <<< "$J")" != "UNKNOWN" ] && break
+            sleep 5
+          done
+          [ "$(jq -r .state <<< "$J")" = "OPEN" ] || { echo "La PR ya no está abierta: nada que fusionar."; exit 0; }
+          ETIQ=$(jq -r '[.labels[].name] | join(" ")' <<< "$J")
+          case " $ETIQ " in *" decide "*) echo "Es DECIDE: la decide una persona."; exit 0;; esac
+          case " $ETIQ " in *" rutina "*) ;; *) nota "no tiene la etiqueta rutina (la revisora no dejó veredicto RUTINA).";; esac
+          [ "$(jq -r .headRefOid <<< "$J")" = "$HEAD0" ] || nota "la PR cambió después de empezar la revisión; el veredicto RUTINA era sobre otro commit."
+          [ "$(jq -r .isDraft <<< "$J")" = "false" ] || nota "es un borrador."
+          [ "$(jq -r .mergeable <<< "$J")" = "MERGEABLE" ] || nota "tiene conflictos o GitHub aún no sabe si se puede fusionar (mergeable: $(jq -r .mergeable <<< "$J"))."
+          # Every check but this very run's (it is still «in progress» here).
+          MAL=$(jq -r --arg run "/actions/runs/$GITHUB_RUN_ID/" '[.statusCheckRollup[] | select(((.detailsUrl // .targetUrl // "") | contains($run)) | not) | select(((.status // "COMPLETED") != "COMPLETED") or ((.conclusion // .state // "") | IN("SUCCESS","NEUTRAL","SKIPPED") | not)) | (.name // .context)] | join(", ")' <<< "$J")
+          [ -z "$MAL" ] || nota "los checks no están todos en verde: $MAL."
+          # The head cannot move between this check and the merge.
+          if gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --merge --match-head-commit "$HEAD0"; then
+            gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label auto || true
+            echo "PR #$PR fusionada (RUTINA)"
+          else
+            nota "falló la fusión (¿rama protegida o permiso de la App?): mira el registro del flujo."
+          fi
 
       - name: Informar al panel
         if: always()
