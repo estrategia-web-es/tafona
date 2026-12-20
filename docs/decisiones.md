@@ -31,6 +31,14 @@ tacha y se dice qué la sustituye.
 |---|---|---|
 | **Copiar `propuestas/workflows/` a `.github/workflows/` es un paso fijo**: lo hace quien fusiona la PR original, justo después, en una PR propia (`Refs` a la original) que se fusiona sin pasar por la revisora; se comprueba con `diff` vacío. **No abre incidencia.** No se da el permiso `workflows` a la app | Con ese permiso, la IA podría cambiar sus propias reglas. Sin la copia, el cambio está fusionado pero no hace nada (#48 → #55) | [propuestas/README.md](../propuestas/README.md) |
 
+## 20-12-2026 (David)
+
+| Decisión | Por qué | Dónde se aplica |
+|---|---|---|
+| **Las PR que abre una sesión de Claude desde el PC** (con la cuenta de David) pasan por la revisora como todas, pero **las fusiona la propia sesión** si David le dio el OK a ESE cambio en la conversación, sean RUTINA o DECIDE. Si la revisora dice FALLA o señala algo que David no vio al dar el OK, se le cuenta antes de fusionar. La release sigue siendo su OK aparte | De 154 PR fusionadas entre el 20-11 y el 20-12-2026, 82 eran de sesiones desde el PC: pedir en GitHub el OK ya dado en la conversación era repetirlo | sesiones locales de Claude |
+| **Las DECIDE que abre Claude en GitHub las decide una persona**, siempre | «Si al final hubo que corregirlas, es que está bien decidido»: la mitad se rectificaron | `revisar.yml` |
+| **Las RUTINA de Claude en GitHub se fusionan solas**: pendiente, #78 (ya no espera a la #69) | 30 PR RUTINA al mes sin una sola corrección | `revisar.yml` (cuando se fusione la #78) |
+
 ## 27-11-2026 (David)
 
 | Decisión | Por qué | Dónde se aplica |
