@@ -58,6 +58,14 @@ principal; lo que llega a producción pasa por el OK de David ([publicar.md](pub
 (un arreglo, una reversión, una issue que la cite). Si es **más de una**, se
 vuelve al modo sombra. Lo vigila David.
 
+## 20-12-2026 (David)
+
+| Decisión | Por qué | Dónde se aplica |
+|---|---|---|
+| **Las PR que abre una sesión de Claude desde el PC** (con la cuenta de David) pasan por la revisora como todas, pero **las fusiona la propia sesión** si David le dio el OK a ESE cambio en la conversación, sean RUTINA o DECIDE. Si la revisora dice FALLA o señala algo que David no vio al dar el OK, se le cuenta antes de fusionar. La release sigue siendo su OK aparte | De 154 PR fusionadas entre el 20-11 y el 20-12-2026, 82 eran de sesiones desde el PC: pedir en GitHub el OK ya dado en la conversación era repetirlo | sesiones locales de Claude |
+| **Las DECIDE que abre Claude en GitHub las decide una persona**, siempre | «Si al final hubo que corregirlas, es que está bien decidido»: la mitad se rectificaron | `revisar.yml` |
+| **Las RUTINA de Claude en GitHub se fusionan solas**: #78, ya no espera a la #69; el detalle, en la sección del 7-12-2026 de arriba | 30 PR RUTINA al mes sin una sola corrección | paso «Fusionar las RUTINA» de `revisar.yml` |
+
 ## 27-11-2026 (David)
 
 | Decisión | Por qué | Dónde se aplica |
