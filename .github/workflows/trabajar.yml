@@ -255,7 +255,7 @@ jobs:
             · `.tafona/ver.sh https://…`: la página en un navegador de verdad, con accesibilidad (axe) y captura en /tmp/captura.png (ábrela con Read).
           - Si una issue ESPERA a otra (otra issue, del mismo repo o del plugin, tiene que hacerse antes), márcalo con `.tafona/depende.sh <n> bloqueada-por <dueño/repo#m>` (y `quita` / `lista`): así se ve en la issue y en el tablero, no solo en un comentario. Ejemplo real: gastronomicament-cat#18 espera a estrategia-web-wp-plugin#35 y #36. Ve también los repos privados de la organización; si aun así falla, dilo en el comentario para que lo marque una persona.
           - CONSTRUIR: si tocas una fuente de algo generado (hojas de CSS juntadas, bundles), ejecuta `npm run build` y sube también lo generado; nunca edites a mano un fichero generado. Si el repo tiene ficheros generados y no tiene el script `build` en su `package.json`, es un fallo del PROYECTO (ver abajo): ábrelo y no edites a mano.
-          - PRUEBAS DE NIVEL 1: antes de abrir la PR, corre las del proyecto (las mismas que encontraría la acción nivel1: cada tests/*.test.{mjs,js,cjs}, test/*.test.{mjs,js,cjs}, modules/*/tests/*.test.{mjs,js,cjs} o modules/*/test/*.test.{mjs,js,cjs} cuya primera línea empieza por `// NIVEL: 1`, una a una con `node <fichero>` desde la raíz; si hay package-lock.json, `npm ci` antes; las `browser-*.test.mjs` (en `tests/` y en `modules/*/tests/`) NO, porque leen lo que guarda una pasada de navegador que aquí no hay). Una prueba sin `// NIVEL:` en la primera línea también cuenta como fallo. No abras la PR con alguna en rojo sin decirlo en la descripción (cuál, y su salida).
+          - PRUEBAS DE NIVEL 1: antes de abrir la PR, corre las del proyecto. Si su package.json declara el script `test:1`, `npm run test:1` (tras `npm ci`), y ya está; si no lo declara pero tiene `test` y ninguna prueba con `// NIVEL: 1`, `npm test` (así lo hace la acción nivel1 desde tafona#97; `// level: 1` vale igual que `// NIVEL: 1`). Si no, las mismas que encontraría la acción nivel1: cada tests/*.test.{mjs,js,cjs}, test/*.test.{mjs,js,cjs}, modules/*/tests/*.test.{mjs,js,cjs} o modules/*/test/*.test.{mjs,js,cjs} cuya primera línea empieza por `// NIVEL: 1`, una a una con `node <fichero>` desde la raíz; si hay package-lock.json, `npm ci` antes; las `browser-*.test.mjs` (en `tests/` y en `modules/*/tests/`) NO, porque leen lo que guarda una pasada de navegador que aquí no hay). Una prueba sin `// NIVEL:` en la primera línea también cuenta como fallo. No abras la PR con alguna en rojo sin decirlo en la descripción (cuál, y su salida).
           - Un dato que falta: búscalo antes de darlo por desconocido (repo, web real, internet con WebSearch). Si no aparece, no pares: PR con el hueco marcado `PENDIENTE: <qué>`.
           - La PR: rama, `gh pr create` hacia la rama por defecto del repo (${{ github.event.repository.default_branch }}; no siempre es main, lavanderia-mallorca usa master), completa (textos en TODOS los idiomas de la web, valores, traducciones). El texto de la PR NUNCA va dentro del comando: escríbelo con Write en `.tafona/pr.md` y abre con `gh pr create --base ${{ github.event.repository.default_branch }} --head <rama> --title "<título>" --body-file .tafona/pr.md` (en línea, con saltos y comillas invertidas, se deniega, y los trabajos de tafona#38 y estrategiaweb-es#20 acabaron sin PR, tafona#42; `.tafona/` no entra en la PR). Para mover ficheros, `git mv`. En la descripción:
             · SIEMPRE «Refs #n», NUNCA «Closes», «Fixes» ni «Resolves»: esas palabras cierran la issue al fusionar, y la issue solo la cierra quien la VERIFICA en la web real (estrategiaweb-es#5 se cerró sola al fusionar y pasó a Verificado sin que nadie lo comprobara, 26-11-2026).
@@ -292,6 +292,9 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         id: claude
         if: steps.toca.outputs.tarea != ''
+        # Running out of turns after the PR is open is not a failure: the step
+        # «¿Quedó la PR?» right after decides whether the job goes red.
+        continue-on-error: true
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -312,8 +315,33 @@ jobs:
           # outside code never runs with our secrets even if David launches the job.
           restrict_untrusted_prs: ${{ steps.toca.outputs.restringir }}
           claude_args: |
-            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh run list:*),Bash(gh run view:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git mv:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(.tafona/depende.sh:*),Bash(npm ci:*),Bash(npm run build:*),Bash(npm test:*),Bash(node tests/*),Bash(node test/*),Bash(node tools/*),Bash(node modules/*),Bash(head:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
-            --max-turns 80
+            --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr list:*),Bash(gh pr checks:*),Bash(gh run list:*),Bash(gh run view:*),Bash(gh issue view:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(php -l:*),Bash(bash -n:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git mv:*),Bash(ssh prod:*),Bash(.tafona/ver.sh:*),Bash(.tafona/depende.sh:*),Bash(npm ci:*),Bash(npm run build:*),Bash(npm test:*),Bash(npm run test:1:*),Bash(node tests/*),Bash(node test/*),Bash(node tools/*),Bash(node modules/*),Bash(head:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(node --check:*),Bash(gh issue create:*),Bash(gh issue list:*),WebSearch,WebFetch"
+            --max-turns 150
+
+      # The action marks the job failed when it hits --max-turns even if the PR
+      # is already open (tafona#97: armazon-ui#1 took 105 turns with the limit
+      # at 80, and PR armazon-ui#2 was complete). Red only when no PR was
+      # left, which is when a person has to look. The limit went 80 → 150 in
+      # the same change. A «comentario» or «verificar» that fails stays red.
+      - name: ¿Quedó la PR?
+        if: ${{ steps.claude.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          N: ${{ github.event.issue.number }}
+          ES_PR: ${{ github.event.issue.pull_request != null }}
+          TAREA: ${{ steps.toca.outputs.tarea }}
+        run: |
+          if [ "$TAREA" = arreglar ] || [ "$TAREA" = retomar ]; then
+            if [ "$ES_PR" = true ]; then hay=$N
+            else hay=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --limit 200 --json number,body \
+              | jq -r --arg re "Refs #${N}\\b" '[.[] | select((.body // "") | test($re)) | .number] | first // empty'); fi
+            if [ -n "$hay" ]; then
+              echo "::warning::El trabajo de Claude acabó en error (probablemente --max-turns), pero la PR #$hay está abierta: el trabajo no se marca como fallido."
+              exit 0
+            fi
+          fi
+          echo "::error::El trabajo de Claude acabó en error ($TAREA) y no ha dejado una PR abierta con «Refs #$N»."
+          exit 1
 
       # The reviewer, on the PR this run opened or updated. A PR made with
       # GITHUB_TOKEN starts no workflow: it is launched by dispatch.
