@@ -38,4 +38,15 @@ assert.equal(r.status, 1);
 r = run({ 'tests/x.test.mjs': '// NIVEL: 1\nconsole.log("ok");\n' }, {});
 assert.match(r.stdout, /1 en verde, 0 en rojo\*\* \(1 ficheros/);
 assert.equal(r.status, 0);
+// 4. vitest + test, no test:1, files carry «// level: 1»: npm test as one suite, never node <file>.
+r = run({ 'src/a.test.js': '// level: 1\nthrow new Error("node must not run this");\n' },
+  { devDependencies: { vitest: '1' }, scripts: { test: 'node -e "process.exit(0)"' } });
+assert.match(r.stdout, /1 en verde, 0 en rojo\*\* \(1 suite/);
+assert.match(r.stdout, /`npm test`/);
+assert.equal(r.status, 0);
+
+// 5. no vitest, test + «// NIVEL: 1» files: files run one by one (unchanged).
+r = run({ 'tests/x.test.mjs': '// NIVEL: 1\nconsole.log("ok");\n' },
+  { scripts: { test: 'node -e "process.exit(2)"' } });
+assert.match(r.stdout, /1 en verde, 0 en rojo\*\* \(1 ficheros/);
 console.log('ok');

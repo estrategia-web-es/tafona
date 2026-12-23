@@ -47,7 +47,7 @@ rojas=(); verdes=(); salidas=""; total=0
 # when the project has no «// NIVEL: 1» files. One «suite»; the exit code decides.
 CMD=""
 if [ -n "$SCRIPT_T1" ]; then CMD="npm run test:1"
-elif [ -n "$SCRIPT_T" ] && [ ${#level1[@]} -eq 0 ]; then CMD="npm test"; fi
+elif [ -n "$SCRIPT_T" ] && { [ ${#level1[@]} -eq 0 ] || uses_vitest; }; then CMD="npm test"; fi
 if [ -n "$CMD" ]; then
   ini=$(date +%s)
   out=$($CMD 2>&1); code=$?
