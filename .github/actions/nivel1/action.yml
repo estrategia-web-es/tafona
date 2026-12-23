@@ -8,6 +8,11 @@
 # A test file with no «// NIVEL:» on its first line FAILS the step and is
 # named: a test that does not run looks like it covers something.
 # Each file runs alone, `node <file>` from the project root.
+# EXCEPT when package.json declares how: scripts["test:1"] -> `npm run test:1`;
+# else scripts.test when there are no «// NIVEL: 1» files -> `npm test` (one
+# «suite»; the exit code decides). «// level: <n>» is accepted as well as
+# «// NIVEL: <n>» (Armazón SPAs), and with vitest every *.test.* outside
+# node_modules is looked at (src/**, app/**, tests/).
 # Boundary case, by NAME: browser-*.test.mjs, in tests/ or modules/*/tests/
 # (the browser checks; the prefix is defined here, in English) are level 1 but read what a browser run saved; on a fresh runner
 # there is none. They are listed as «pendientes de navegador», not run,
