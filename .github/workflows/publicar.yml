@@ -61,6 +61,16 @@ jobs:
         with:
           path: .
 
+      # Level 3 (browser), only if the project declares `test:3` (tafona#97).
+      # Same rule as level 1: red means no deploy. A theme with no
+      # package.json script is unchanged.
+      - name: Pruebas de nivel 3 (navegador, si el proyecto declara test:3)
+        run: |
+          if node -e 'process.exit((require("./package.json").scripts||{})["test:3"]?0:1)' 2>/dev/null; then
+            npx playwright install --with-deps chromium
+            npm run test:3
+          else echo "sin test:3 en package.json: no hay nivel 3 que correr"; fi
+
       - name: Desplegar (el guardián del servidor hace el resto)
         env:
           ETIQUETA: "${{ github.event.release.tag_name }}"

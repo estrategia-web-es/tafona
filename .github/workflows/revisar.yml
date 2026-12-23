@@ -64,8 +64,14 @@ jobs:
   # as an artifact. Do not add a secret or a token to this job.
   pruebas:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30   # 15 until tafona#97: a browser level 3 needs room
     permissions: { contents: read }
+    # The outcomes, for the commit status and the RUTINA merge below. They are
+    # the runner's step outcomes, not text the PR's code writes.
+    outputs:
+      nivel1: ${{ steps.nivel1.outcome }}
+      nivel3: ${{ steps.nivel3.outcome }}
+      hay_nivel3: ${{ steps.nivel3.outputs.hay }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,10 +80,30 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Pruebas de nivel 1
+        id: nivel1
         continue-on-error: true   # the reviewer must be able to say why it is red
         uses: estrategia-web-es/tafona/.github/actions/nivel1@main
         with:
           path: pr
+      # Level 3 (browser), only when the project declares `test:3` in its
+      # package.json (the Armazón's SPAs: armazon-ui, Tabellium). The nivel1
+      # action already ran setup-node and npm ci in pr/. Added for tafona#97:
+      # armazon-ui#2 changed components whose only test is a browser one, and
+      # nobody ran it. A project with no `test:3` is unchanged («sin test:3»).
+      - name: Pruebas de nivel 3 (navegador, si el proyecto declara test:3)
+        id: nivel3
+        continue-on-error: true
+        working-directory: pr
+        run: |
+          if node -e 'process.exit((require("./package.json").scripts||{})["test:3"]?0:1)' 2>/dev/null; then
+            echo "hay=si" >> "$GITHUB_OUTPUT"
+            npx playwright install --with-deps chromium
+            set -o pipefail
+            npm run test:3 2>&1 | tee "$RUNNER_TEMP/tafona-nivel3.log"
+          else
+            echo "hay=no" >> "$GITHUB_OUTPUT"
+            echo "sin test:3 en package.json: no hay nivel 3 que correr" | tee "$RUNNER_TEMP/tafona-nivel3.log"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -85,6 +111,7 @@ jobs:
           path: |
             ${{ runner.temp }}/tafona-nivel1.md
             ${{ runner.temp }}/tafona-medidas.jsonl
+            ${{ runner.temp }}/tafona-nivel3.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -146,6 +173,45 @@ jobs:
           mkdir -p .tafona
           if [ -f "$RUNNER_TEMP/tafona-nivel1.md" ]; then cp "$RUNNER_TEMP/tafona-nivel1.md" .tafona/nivel1.md
           else echo "NO HAY RESULTADO de las pruebas de nivel 1 (el trabajo «pruebas» no dejó resumen)." > .tafona/nivel1.md; fi
+          # Level 3: the last 200 lines of its log, with the outcome on top.
+          {
+            echo "RESULTADO DEL NIVEL 3: ${{ needs.pruebas.outputs.hay_nivel3 == 'si' && needs.pruebas.outputs.nivel3 || 'el proyecto no declara test:3' }}"
+            if [ -f "$RUNNER_TEMP/tafona-nivel3.log" ]; then tail -n 200 "$RUNNER_TEMP/tafona-nivel3.log"
+            else echo "NO HAY REGISTRO del nivel 3 (el trabajo «pruebas» no lo dejó)."; fi
+          } > .tafona/nivel3.md
+
+      # The PR's real visibility for the reviewer's prompt. Before tafona#97 it
+      # guessed from a list («plugin, tema padre, Tafona») and called the
+      # private armazon-ui «público».
+      - name: Visibilidad del repo
+        id: vis
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "valor=$(gh repo view "$GITHUB_REPOSITORY" --json visibility -q .visibility)" >> "$GITHUB_OUTPUT"
+
+      # tafona/pruebas on the PR's head commit: green or red at a glance, from
+      # the outcomes of the «pruebas» job. With the App token, because the
+      # callers' tafona.yml do not grant statuses: write to GITHUB_TOKEN (and a
+      # reusable workflow cannot ask for more than its caller gives). TRAP: the
+      # App needs «Commit statuses: Read and write»; without it this step says
+      # so in the log and the run goes on (continue-on-error).
+      - name: Estado de las pruebas en el commit
+        if: ${{ !cancelled() && env.HAY_APP == 'true' && steps.head.outputs.sha != '' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SHA: ${{ steps.head.outputs.sha }}
+          N1: ${{ needs.pruebas.outputs.nivel1 }}
+          N3: ${{ needs.pruebas.outputs.nivel3 }}
+          HAY3: ${{ needs.pruebas.outputs.hay_nivel3 }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          estado=success
+          [ "$N1" = success ] || estado=failure
+          if [ "$HAY3" = si ]; then d3="nivel 3: ${N3:-sin resultado}"; [ "$N3" = success ] || estado=failure; else d3="sin nivel 3"; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$estado" -f context="tafona/pruebas" \
+            -f description="nivel 1: ${N1:-sin resultado} · $d3" -f target_url="$URL" >/dev/null
+          echo "tafona/pruebas = $estado en $SHA"
 
       - name: Herramientas y etiquetas
         env:
@@ -173,6 +239,7 @@ jobs:
           allowed_bots: "github-actions"
           prompt: |
             ${{ inputs.prod_host == '' && 'ESTE REPO NO TIENE WEB: no hay `ssh prod` ni producción que mirar; no lo intentes. El YAML de los flujos y las pruebas de los guardianes los comprueba el flujo «Comprobar» de la PR (míralo con gh pr checks), no tú.' || '' }}
+            VISIBILIDAD DE ESTE REPO: ${{ steps.vis.outputs.valor || 'desconocida (no se pudo leer)' }}. Es la real, leída de GitHub: no la deduzcas del nombre del repo.
             Eres la REVISORA de Tafona. Revisa la PR #${{ inputs.pr }} de este repo. No la arreglas: compruebas, clasificas y das un veredicto. El código de la PR está en la carpeta pr/ (léelo ahí); la issue que arregla es la que cita «Refs #n» (gh issue view). Si la PR dice «Closes», «Fixes» o «Resolves» #n, es un fallo: esas palabras cierran la issue al fusionar, antes de verificarla. Dilo en el veredicto y corrígelo tú en la descripción (gh pr edit --body) cambiándolo por «Refs».
 
             1. COMPRUEBA
@@ -183,6 +250,7 @@ jobs:
             - MIGRACIONES: si la PR añade o cambia migraciones (`theme/migraciones/` o donde las tenga el proyecto), comprueba que cada método y clase del plugin que usan (`$this->…`, clases `Estrategia_…`) EXISTE en la versión del plugin instalada en producción, no solo en `main`. Lee esa versión con `ssh prod wp plugin get <plugin> --field=version` (plugin: estrategia-web-wp-plugin, o el nombre que muestre `ssh prod wp plugin list`). Mira la clase base de esa versión con WebFetch en https://raw.githubusercontent.com/estrategia-web-es/estrategia-web-wp-plugin/v<versión>/modules/migraciones/includes/class-migracion.php (la etiqueta puede llevar o no «v»; si falla, prueba la otra) y busca en ella cada método usado. Si alguno no existe ahí pero sí en `main`, el veredicto es FALLA (la PR NO puede salir como RUTINA): di qué función falta y desde qué PR del plugin entró (`git log`/blame no está: usa WebFetch de https://github.com/estrategia-web-es/estrategia-web-wp-plugin/pulls?q=<función> o la búsqueda de la API). Cuántos métodos comprobaste y contra qué versión, dilo siempre. Caso: estrategiaweb-es#28 usó `exigir()` (plugin#59, no publicado; producción tenía 2.28.1) y la release falló. Si no puedes leer la versión de producción, dilo: no lo des por bueno.
             - Lo que no puedas comprobar, DILO.
             - Las PRUEBAS DE NIVEL 1: lee .tafona/nivel1.md con Read (las corrió el trabajo «pruebas» sobre la PR, en otra máquina; si dice que no hay resultado, dilo: eso no es un verde). Si el nivel 1 está en rojo o hay pruebas sin nivel declarado, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no tiene pruebas de nivel 1, menciónalo en una línea, sin bloquear.
+            - Las PRUEBAS DE NIVEL 3 (navegador): lee .tafona/nivel3.md con Read; la primera línea dice el resultado. Si es «failure» o no hay registro de un proyecto que declara test:3, la PR NO puede salir aprobada ni como RUTINA: el veredicto lo dice y cita la prueba y su salida. Si el proyecto no declara test:3, no lo menciones.
 
             2. CLASIFICA. Es DECIDE si se cumple cualquiera; si ninguna, RUTINA:
             - texto que verá el público escrito a mano (no cuentan %%excerpt%%, %%term_description%%, el título de la página);
@@ -194,7 +262,7 @@ jobs:
             - lo que toca el plugin o el tema compartidos (más de una web);
             - tu comprobación ha fallado o te deja dudas.
             Una PR que mezcla las dos cosas es DECIDE entera.
-            Y en un repo PÚBLICO (plugin, tema padre, Tafona) comprueba que ni la PR ni su issue ni tu comentario lleven datos de un cliente o de su web (nombres de campos, cifras, usuarios, datos del servidor): si los llevan, dilo en «Comprobado» para que se muevan a la issue del repo de esa web. Tu propio comentario, igual: lo concreto de una web no se escribe en un repo público (David, 29-11-2026).
+            Y si este repo es PÚBLICO (lo dice la línea VISIBILIDAD del principio: PUBLIC; PRIVATE o INTERNAL no lo son) comprueba que ni la PR ni su issue ni tu comentario lleven datos de un cliente o de su web (nombres de campos, cifras, usuarios, datos del servidor): si los llevan, dilo en «Comprobado» para que se muevan a la issue del repo de esa web. Tu propio comentario, igual: lo concreto de una web no se escribe en un repo público (David, 29-11-2026).
 
             3. QUIÉN DECIDE (solo si es DECIDE): David (dpereztomas) para datos de cliente, textos al público, lo legal y lo que cuesta; Juan (SoporteEstrategiaWeb) para lo técnico del plugin o del tema compartidos; si no está claro, a los dos.
 
@@ -241,6 +309,9 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR: ${{ inputs.pr }}
           HEAD0: ${{ steps.head.outputs.sha }}
+          N1: ${{ needs.pruebas.outputs.nivel1 }}
+          N3: ${{ needs.pruebas.outputs.nivel3 }}
+          HAY3: ${{ needs.pruebas.outputs.hay_nivel3 }}
         run: |
           nota() { echo "No se fusiona sola: $1"; gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "No se fusiona sola: $1" || true; exit 0; }
           [ -n "$HEAD0" ] || nota "no se pudo leer el commit con el que empezó la revisión."
@@ -259,6 +330,10 @@ jobs:
           # Every check but this very run's (it is still «in progress» here).
           MAL=$(jq -r --arg run "/actions/runs/$GITHUB_RUN_ID/" '[.statusCheckRollup[] | select(((.detailsUrl // .targetUrl // "") | contains($run)) | not) | select(((.status // "COMPLETED") != "COMPLETED") or ((.conclusion // .state // "") | IN("SUCCESS","NEUTRAL","SKIPPED") | not)) | (.name // .context)] | join(", ")' <<< "$J")
           [ -z "$MAL" ] || nota "los checks no están todos en verde: $MAL."
+          # The tests of this run, from the runner's outcomes: the status above
+          # is excluded by the run filter, and the reviewer's word is not enough.
+          [ "$N1" = success ] || nota "las pruebas de nivel 1 no están en verde (${N1:-sin resultado})."
+          [ "$HAY3" != si ] || [ "$N3" = success ] || nota "las pruebas de nivel 3 no están en verde (${N3:-sin resultado})."
           # The head cannot move between this check and the merge.
           if gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --merge --match-head-commit "$HEAD0"; then
             gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label auto || true
