@@ -315,7 +315,7 @@ jobs:
         run: |
           nota() { echo "No se fusiona sola: $1"; gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "No se fusiona sola: $1" || true; exit 0; }
           [ -n "$HEAD0" ] || nota "no se pudo leer el commit con el que empezó la revisión."
-          for i in 1 2 3 4 5; do
+          for _ in 1 2 3 4 5; do   # «_»: actionlint's SC2034 (unused «i») had main red since 2026-12-20
             J=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json state,isDraft,mergeable,headRefOid,labels,statusCheckRollup)
             [ "$(jq -r .mergeable <<< "$J")" != "UNKNOWN" ] && break
             sleep 5
